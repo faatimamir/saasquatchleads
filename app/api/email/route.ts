@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Groq from 'groq-sdk';
+import { isMekoConfigured, saveMekoMemory, searchMekoContext } from '@/lib/meko';
 
 export async function POST(req: NextRequest) {
   const { lead, senderName, senderCompany, value_prop } = await req.json();
@@ -9,6 +10,19 @@ export async function POST(req: NextRequest) {
   }
 
   const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+
+  let mekoContext = '';
+  let mekoSearchStatus: 'used' | 'not_configured' | 'unavailable' =
+    isMekoConfigured() ? 'used' : 'not_configured';
+  if (isMekoConfigured()) {
+    try {
+      mekoContext = await searchMekoContext(
+        `Previous research, sales conversations, and outreach history for ${lead.company_name}.`,
+      );
+    } catch {
+      mekoSearchStatus = 'unavailable';
+    }
+  }
 
   const prompt = `You are an expert cold email copywriter for B2B sales. Write a concise, personalized cold email.
 
@@ -48,7 +62,22 @@ Respond with ONLY valid JSON, no markdown:
     if (!jsonMatch) throw new Error('No JSON found in response');
     const result = JSON.parse(jsonMatch[0]);
 
-    return NextResponse.json(result);
+    let mekoMemoryStatus: 'saved' | 'not_configured' | 'failed' =
+      isMekoConfigured() ? 'saved' : 'not_configured';
+    if (isMekoConfigured()) {
+      try {
+        await saveMekoMemory(
+          `Outreach draft for ${lead.company_name} | Subject: ${result.subject} | Body: ${result.body}`,
+        );
+      } catch {
+        mekoMemoryStatus = 'failed';
+      }
+    }
+
+    return NextResponse.json({
+      ...result,
+      meko: { context_search: mekoSearchStatus, memory_save: mekoMemoryStatus },
+    });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
