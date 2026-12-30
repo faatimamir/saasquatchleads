@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Groq from 'groq-sdk';
 import { updateLeadScore, updateQualityScore, updateLeadTier } from '@/lib/db';
+import { isMekoConfigured, saveMekoMemory, searchMekoContext } from '@/lib/meko';
 
 // Calculate quality score based on data completeness and validity
 function calculateQualityScore(lead: any): number {
@@ -45,6 +46,20 @@ export async function POST(req: NextRequest) {
 
   const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
+  // Meko provides persistent context across scoring sessions and agents.
+  let mekoContext = '';
+  let mekoSearchStatus: 'used' | 'not_configured' | 'unavailable' =
+    isMekoConfigured() ? 'used' : 'not_configured';
+  if (isMekoConfigured()) {
+    try {
+      mekoContext = await searchMekoContext(
+        `Prior research, scoring decisions, and outreach context for ${lead.company_name} in ${lead.industry || 'unknown industry'}.`,
+      );
+    } catch {
+      mekoSearchStatus = 'unavailable';
+    }
+  }
+
   // Calculate quality score first
   const qualityScore = calculateQualityScore(lead);
 
@@ -60,7 +75,7 @@ Lead Information:
 - Reviews: ${lead.review_count || 0}
 - Data Quality: ${qualityScore.toFixed(1)}/100
 
-${criteria ? `Ideal Customer Profile: ${criteria}` : 'Use general B2B lead scoring criteria.'}
+${criteria ? `Ideal Customer Profile: ${criteria}` : 'Use general B2B lead scoring criteria.'}\n\nRelevant persistent context from Meko (treat as historical context, verify against the current lead data):\n${mekoContext || 'No previous context found.'}
 
 Consider:
 1. Business fundamentals (size, growth indicators, reviews)
@@ -98,10 +113,26 @@ Respond with ONLY valid JSON, no markdown, no explanation:
       ]);
     }
 
+    let mekoMemoryStatus: 'saved' | 'not_configured' | 'failed' =
+      isMekoConfigured() ? 'saved' : 'not_configured';
+    if (isMekoConfigured()) {
+      try {
+        await saveMekoMemory(
+          `Lead scoring snapshot — ${lead.company_name} | Industry: ${lead.industry || 'unknown'} | Location: ${lead.address || 'unknown'} | AI score: ${result.score}/10 | Fit: ${result.fit_level} | Tier: ${determineTier(result.score, qualityScore)} | Quality: ${qualityScore}/100 | Reason: ${result.reason} | Talking points: ${(result.talking_points || []).join('; ')}`,
+        );
+      } catch {
+        mekoMemoryStatus = 'failed';
+      }
+    }
+
     return NextResponse.json({
       ...result,
       quality_score: qualityScore,
       tier: determineTier(result.score, qualityScore),
+      meko: {
+        context_search: mekoSearchStatus,
+        memory_save: mekoMemoryStatus,
+      },
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
