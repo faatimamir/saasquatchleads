@@ -70,6 +70,14 @@ LeadsTable toolbar:
 ### AI Email Generation
 - Generates personalized cold outreach emails per lead
 - Based on company name, industry, location, rating, and enriched contact data
+- Retrieves prior research and outreach history from Meko before drafting, then saves the generated draft as persistent context
+
+### Persistent AI Context (Meko)
+- Connects to the official Meko Cloud MCP endpoint (`https://mcp.mekodata.ai/mcp`) using a server-side API key
+- Uses `context_search` before lead scoring and email generation to retrieve relevant prior research and decisions
+- Uses `memory_add` to persist scoring snapshots and generated outreach drafts in a shared datapack
+- Keeps credentials server-side; the browser never receives the Meko API key
+- The app remains usable without credentials for local development, but Meko must be configured and verified for the hackathon submission
 
 ---
 
@@ -108,6 +116,10 @@ Edit `.env.local`:
 ```env
 # Groq API — sign up free at https://console.groq.com
 GROQ_API_KEY=your_groq_api_key
+
+# Meko Cloud MCP — create an API key and datapack at https://mekodata.ai
+MEKO_API_KEY=mko_tkn_your_api_key
+MEKO_DATAPACK_ID=your_datapack_id
 
 # Neon Postgres — from Vercel Dashboard → Storage → your DB → .env.local tab
 POSTGRES_URL=postgresql://...
