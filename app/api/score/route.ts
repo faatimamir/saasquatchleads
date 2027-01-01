@@ -120,7 +120,7 @@ Respond with ONLY valid JSON, no markdown, no explanation:
 
     let mekoMemoryStatus: 'saved' | 'not_configured' | 'failed' =
       isMekoConfigured() && !user ? 'saved' : 'not_configured';
-    if (isMekoConfigured()) {
+    if (isMekoConfigured() && !user) {
       try {
         await saveMekoMemory(
           `Lead scoring snapshot — ${lead.company_name} | Industry: ${lead.industry || 'unknown'} | Location: ${lead.address || 'unknown'} | AI score: ${result.score}/10 | Fit: ${result.fit_level} | Tier: ${determineTier(result.score, qualityScore)} | Quality: ${qualityScore}/100 | Reason: ${result.reason} | Talking points: ${(result.talking_points || []).join('; ')}`,
