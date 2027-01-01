@@ -105,7 +105,7 @@ export async function getAnalytics(userId: string) {
     sql`SELECT COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL`,
     sql`SELECT COALESCE(lead_tier,'Warm') AS lead_tier, COUNT(*) AS count, AVG(ai_score) AS avg_score FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL GROUP BY COALESCE(lead_tier,'Warm')`,
     sql`SELECT status,COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL GROUP BY status`,
-    sql`SELECT AVG(ai_score) AS avg_score FROM saved_leads WHERE user_id=${userId} AND ai_score IS NOT NULL AND duplicate_of IS NULL`,
+    sql`SELECT AVG(ai_score) AS avg_score, AVG(quality_score) AS avg_quality_score FROM saved_leads WHERE user_id=${userId} AND ai_score IS NOT NULL AND duplicate_of IS NULL`,
     sql`SELECT COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND status='Contacted' AND duplicate_of IS NULL`,
     sql`SELECT COALESCE(NULLIF(trim(industry),''),'Unknown') AS industry, COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL GROUP BY 1 ORDER BY count DESC LIMIT 5`,
   ]);
@@ -113,7 +113,7 @@ export async function getAnalytics(userId: string) {
     total:Number(total.rows[0]?.count || 0),
     byTier:Object.fromEntries(byTier.rows.map(r=>[r.lead_tier,{count:Number(r.count),avgScore:Number(r.avg_score || 0)}])),
     byStatus:Object.fromEntries(byStatus.rows.map(r=>[r.status,Number(r.count)])),
-    avgScore:Number(avgScore.rows[0]?.avg_score || 0),
+    avgScore:Number(avgScore.rows[0]?.avg_score || 0),\n    avgQualityScore:Number(avgScore.rows[0]?.avg_quality_score || 0),
     contacted:Number(contacted.rows[0]?.count || 0),
     topIndustries:industries.rows.map(r=>({industry:String(r.industry),count:Number(r.count)})),
   };
