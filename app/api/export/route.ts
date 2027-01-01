@@ -48,7 +48,7 @@ function escapeCsv(value: unknown): string {
   if (value === null || value === undefined) return '';
   let str = String(value);
   // Prevent spreadsheet formula execution when opening exported lead data.
-  if (/^[\\s]*[=+@-]/.test(str)) str = "'" + str;
+  if (/^\s*[=+@-]/.test(str)) str = "'" + str;
   if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     return '"' + str.replace(/"/g, '""') + '"';
   }
