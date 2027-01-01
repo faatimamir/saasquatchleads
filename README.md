@@ -69,7 +69,7 @@ LeadsTable toolbar:
 - Sort by: Name, Rating, AI Score
 
 ### Import & Export
-- **CSV Import** — upload CSV files up to 5 MB and 5,000 rows; Papa Parse handles quoted and multiline fields, common columns are auto-mapped, and deterministic identity keys plus normalized domain/phone/name checks prevent repeat imports
+- **CSV Import** — upload CSV files up to 5 MB and 5,000 rows; Papa Parse handles quoted and multiline fields, common columns are auto-mapped, and deterministic identity keys plus normalized domain/phone and company-plus-location checks prevent repeat imports
 - **CSV Export** — standard format with all fields including AI scores; spreadsheet formula prefixes are neutralized
 - **CRM Export** — click-based dropdown with 3 formats:
   - **Salesforce** — uses custom field names (`AI_Score__c`, `Lead_Tier__c`, `Fit_Level__c`)
@@ -97,7 +97,7 @@ LeadsTable toolbar:
 | Frontend | Next.js 14 (App Router), TypeScript, Tailwind CSS | Free |
 | Backend | Next.js API Routes | Free |
 | Lead Data | OpenStreetMap Overpass API + Nominatim | Free |
-| AI Scoring | Groq API — Llama 3.3 70B | Free (14,400 req/day) |
+| AI Scoring | Active workspace provider (OpenAI, Anthropic, Gemini, Groq, OpenRouter, DeepSeek, Mistral, Together AI, xAI) | Provider-dependent |
 | Database | Neon Postgres (via `@vercel/postgres`) | Free tier |
 | Export | PapaParse (CSV) | Free |
 | Hosting | Vercel | Free tier |
@@ -145,7 +145,7 @@ POSTGRES_HOST=...
 
 **AUTH_SECRET:** Required for secure sessions and encrypting user-supplied provider keys. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Keep it stable; changing it invalidates existing sessions and prevents decrypting saved keys.
 
-**Groq API:** Free tier at [console.groq.com](https://console.groq.com) — supports Llama 3.3 70B with 14,400 requests/day.
+**AI providers:** Connect a provider and model in Workspace settings. `GROQ_API_KEY` is an optional server-side fallback for public, unsigned-in AI workflows.
 
 **Neon Postgres:** Create a free database at [neon.tech](https://neon.tech) or provision via Vercel Storage. The table is created automatically on first run.
 
@@ -171,7 +171,7 @@ app/
     settings/route.ts          # Encrypted multi-provider settings\n    health/route.ts            # Database health probe
     search/route.ts           # Overpass API business search
     leads/route.ts            # CRUD — save, update, delete leads
-    score/route.ts            # AI scoring via Groq Llama 3.3
+    score/route.ts            # AI scoring via active workspace provider
     enrich/route.ts           # Email extraction from websites
     email/route.ts            # AI cold email generation
     analytics/route.ts        # Pipeline stats + recommendations
@@ -208,7 +208,7 @@ Warm  → Combined Score >= 5.0
 Cold  → Combined Score < 5.0
 ```
 
-**AI Score** (1–10) — assigned by Groq Llama 3.3 based on business fundamentals, industry fit, and engagement potential.
+**AI Score** (1–10) — assigned by the active workspace AI provider based on business fundamentals, industry fit, and engagement potential.
 
 **Quality Score** (0–100) — calculated from data completeness:
 
@@ -230,7 +230,7 @@ A lead needs both a high AI score and good data quality to become Hot. A lead sc
 
 ## Key Design Decisions
 
-**Free APIs only** — OpenStreetMap Overpass replaces paid Google Places; Groq replaces paid OpenAI/Anthropic. Total API cost: $0.
+**Lead discovery** — OpenStreetMap Overpass and Nominatim provide business search without a paid Places API. AI inference costs depend on the provider and model each workspace selects.
 
 **Neon Postgres over SQLite** — Vercel serverless functions have an ephemeral filesystem; SQLite data would be lost on redeploy. Neon provides a persistent, free Postgres instance that works natively with `@vercel/postgres`.
 
