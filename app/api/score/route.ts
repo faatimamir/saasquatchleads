@@ -39,7 +39,12 @@ function determineTier(aiScore: number, qualityScore: number): 'Hot' | 'Warm' | 
 }
 
 export async function POST(req: NextRequest) {
-  const { lead, criteria } = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object' || !body.lead || typeof body.lead !== 'object' || typeof body.lead.company_name !== 'string' || !body.lead.company_name.trim()) {
+    return NextResponse.json({ error: 'A valid lead with a company name is required' }, { status: 400 });
+  }
+  const lead = body.lead;
+  const criteria = typeof body.criteria === 'string' ? body.criteria.slice(0, 3000) : '';
   const isSavedLead = Boolean(lead?.saved_at);
   const user = isSavedLead ? await getSessionUser(req) : null;
   if (isSavedLead && !user) return NextResponse.json({ error: 'Please sign in to score saved leads', code: 'UNAUTHENTICATED' }, { status: 401 });
