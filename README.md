@@ -168,7 +168,8 @@ app/
   api/
     auth/                      # Signup, login, session and logout
     account/route.ts           # Profile API
-    settings/route.ts          # Encrypted multi-provider settings\n    health/route.ts            # Database health probe
+    settings/route.ts          # Encrypted multi-provider settings
+    health/route.ts            # Database health probe
     search/route.ts           # Overpass API business search
     leads/route.ts            # CRUD — save, update, delete leads
     score/route.ts            # AI scoring via active workspace provider
