@@ -13,12 +13,12 @@ export async function GET(req: NextRequest) {
     const warm = byTier.Warm || { count: 0, avgScore: 0 };
     const cold = byTier.Cold || { count: 0, avgScore: 0 };
     const percentage = (count: number) => ((count / Math.max(total, 1)) * 100).toFixed(1) + '%';
-    const avgQuality = await getAverageQualityScore(user.id);
+
     return NextResponse.json({
       overview: {
         totalLeads: total,
         avgScore: analytics.avgScore.toFixed(1),
-        avgQualityScore: avgQuality.toFixed(1),
+        avgQualityScore: analytics.avgQualityScore.toFixed(1),
         contactRate: percentage(analytics.contacted),
         contacted: analytics.contacted,
       },
