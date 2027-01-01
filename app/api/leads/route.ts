@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     const lead = await req.json();
     if (!lead || typeof lead !== 'object' || typeof lead.place_id !== 'string' || typeof lead.company_name !== 'string' || !lead.place_id.trim() || !lead.company_name.trim()) return NextResponse.json({ error: 'Lead name and place ID are required' }, { status: 400 });
     if (lead.place_id.length > 300 || lead.company_name.trim().length > 200) return NextResponse.json({ error: 'Lead fields exceed the allowed length' }, { status: 400 });
-    const dupes = await findDuplicates({ company_name: lead.company_name, website: lead.website || '', phone: lead.phone || '' }, user.id);
+    const dupes = await findDuplicates({ company_name: lead.company_name, website: lead.website || '', phone: lead.phone || '', address: lead.address || '' }, user.id);
     if (dupes.some((d: any) => d.id !== lead.id)) return NextResponse.json({ success: true, isDuplicate: true });
     const inserted = await saveLead(lead, user.id);
     return NextResponse.json({ success: true, isDuplicate: !inserted });
