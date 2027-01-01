@@ -34,15 +34,19 @@ function decrypt(value: string) {
   decipher.setAuthTag(Buffer.from(tag, 'base64url'));
   return Buffer.concat([decipher.update(Buffer.from(data, 'base64url')), decipher.final()]).toString('utf8');
 }
+let providerDbReady: Promise<void> | null = null;
 async function ensureProviderDb() {
-  await initAuthDb();
-  await sql`CREATE TABLE IF NOT EXISTS user_settings (user_id TEXT PRIMARY KEY REFERENCES app_users(id) ON DELETE CASCADE, groq_api_key_enc TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
-  await sql`CREATE TABLE IF NOT EXISTS user_provider_profiles (
-    user_id TEXT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE, provider TEXT NOT NULL,
-    api_key_enc TEXT NOT NULL, model TEXT NOT NULL, base_url TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (user_id, provider)
-  )`;
-  await sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS active_provider TEXT`;
+  if (!providerDbReady) providerDbReady = (async () => {
+    await initAuthDb();
+    await sql`CREATE TABLE IF NOT EXISTS user_settings (user_id TEXT PRIMARY KEY REFERENCES app_users(id) ON DELETE CASCADE, groq_api_key_enc TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+    await sql`CREATE TABLE IF NOT EXISTS user_provider_profiles (
+      user_id TEXT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE, provider TEXT NOT NULL,
+      api_key_enc TEXT NOT NULL, model TEXT NOT NULL, base_url TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (user_id, provider)
+    )`;
+    await sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS active_provider TEXT`;
+  })().catch(error => { providerDbReady = null; throw error; });
+  await providerDbReady;
 }
 export async function getUserGroqKey(userId: string) {
   await ensureProviderDb();
