@@ -64,6 +64,7 @@ export async function POST(req: NextRequest) {
       company_name: (targetLead as any).company_name,
       website: (targetLead as any).website,
       phone: (targetLead as any).phone,
+      address: (targetLead as any).address,
     }, user.id);
 
     const scoredDuplicates = candidates
@@ -114,6 +115,7 @@ export async function GET(req: NextRequest) {
         company_name: lead.company_name,
         website: lead.website,
         phone: lead.phone,
+        address: lead.address,
       }, user.id);
       for (const dup of candidates as any[]) {
         if (dup.id === lead.id || dup.duplicate_of) continue;
