@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { getUserGroqKey } from '@/lib/provider-settings';
-import Groq from 'groq-sdk';
+import { generateForUser } from '@/lib/ai-provider';
 import { updateLeadScore, updateQualityScore, updateLeadTier, getLeadById } from '@/lib/db';
 import { isMekoConfigured, saveMekoMemory, searchMekoContext } from '@/lib/meko';
 
@@ -45,11 +44,6 @@ export async function POST(req: NextRequest) {
   const user = isSavedLead ? await getSessionUser(req) : null;
   if (isSavedLead && !user) return NextResponse.json({ error: 'Please sign in to score saved leads', code: 'UNAUTHENTICATED' }, { status: 401 });
   if (isSavedLead && !(await getLeadById(lead.id, user!.id))) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
-
-  const personalKey = user ? await getUserGroqKey(user.id) : null;
-  const groqApiKey = personalKey || process.env.GROQ_API_KEY;
-  if (!groqApiKey) return NextResponse.json({ error: 'Add a Groq API key in Workspace settings or configure GROQ_API_KEY on the server' }, { status: 500 });
-  const groq = new Groq({ apiKey: groqApiKey });
 
   // Meko provides persistent context across scoring sessions and agents.
   let mekoContext = '';
@@ -97,14 +91,7 @@ Respond with ONLY valid JSON, no markdown, no explanation:
 }`;
 
   try {
-    const completion = await groq.chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
-      max_tokens: 400,
-      temperature: 0.3,
-      messages: [{ role: 'user', content: prompt }],
-    });
-
-    const text = completion.choices[0].message.content || '';
+    const text = await generateForUser(user?.id || null, prompt, { maxTokens: 400, temperature: 0.3 });
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) throw new Error('No JSON found in response');
     const result = JSON.parse(jsonMatch[0]);
