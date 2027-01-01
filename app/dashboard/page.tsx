@@ -23,7 +23,8 @@ export default function DashboardPage() {
   const [crmDropdownOpen, setCrmDropdownOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
   const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<string | null>(null);\n  const [actionError, setActionError] = useState<string | null>(null);
+  const [importResult, setImportResult] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const crmDropdownRef = useRef<HTMLDivElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -35,6 +36,9 @@ export default function DashboardPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not load your leads');
       setLeads(data.leads || []);
+      setActionError(null);
+    } catch (error: any) {
+      setActionError(error?.message || 'Could not load leads. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -107,6 +111,8 @@ export default function DashboardPage() {
         setImportResult(`Imported ${data.imported} leads${skippedMsg}${data.invalid ? `, ${data.invalid} invalid rows` : ''}`);
         fetchLeads();
       }
+    } catch (error: any) {
+      setImportResult(`Error: ${error?.message || 'CSV import failed'}`);
     } finally {
       setImporting(false);
       if (importInputRef.current) importInputRef.current.value = '';
@@ -152,13 +158,16 @@ export default function DashboardPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ format, leadIds: leads.map(l => l.id) }),
       });
+      if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.error || 'CRM export failed'); }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `leads-export-${format}-${new Date().toISOString().split('T')[0]}.csv`;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error: any) {
+      setActionError(error?.message || 'CRM export failed');
     } finally {
       setExporting(false);
     }
@@ -282,7 +291,9 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {actionError && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{actionError}<button onClick={() => setActionError(null)} className="ml-3 underline">Dismiss</button></div>}\n\n      {/* Import result toast */}
+      {actionError && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{actionError}<button onClick={() => setActionError(null)} className="ml-3 underline">Dismiss</button></div>}
+
+      {/* Import result toast */}
       {importResult && (
         <div className={`flex items-center justify-between px-4 py-3 rounded-lg text-sm font-medium ${importResult.startsWith('Error') ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'}`}>
           {importResult}
