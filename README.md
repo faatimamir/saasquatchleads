@@ -16,6 +16,7 @@ A full-stack B2B lead generation and pipeline management tool built for the Capr
 - Each account has isolated saved leads, notes, scoring history, imports, exports, analytics, and duplicate management.
 - Workspace settings include profile details and an optional personal Groq API key.
 - Personal Groq keys are encrypted at rest with AES-256-GCM and are never returned to the browser; the server key is used only as a fallback.
+- Private account scoring and outreach do not read from or write to the shared Meko datapack, preventing cross-workspace context leakage. Meko remains available for public, unsaved lead workflows.
 - Existing unowned leads from the original single-user database are adopted by the first account created after this update.
 
 ### Lead Discovery
@@ -123,7 +124,7 @@ Edit `.env.local`:
 
 ```env
 # Session signing and provider-key encryption (generate a long random secret)
-AUTH_SECRET=replace_with_a_random_secret
+AUTH_SECRET=replace_with_a_random_secret # required; keep stable
 
 # Optional shared Groq fallback — users can also save their own key in Workspace settings
 GROQ_API_KEY=your_groq_api_key
@@ -142,7 +143,7 @@ POSTGRES_DATABASE=...
 POSTGRES_HOST=...
 ```
 
-**AUTH_SECRET:** Required for secure sessions and encrypting user-supplied provider keys. Keep it stable; changing it invalidates existing sessions and prevents decrypting saved keys.
+**AUTH_SECRET:** Required for secure sessions and encrypting user-supplied provider keys. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Keep it stable; changing it invalidates existing sessions and prevents decrypting saved keys.
 
 **Groq API:** Free tier at [console.groq.com](https://console.groq.com) — supports Llama 3.3 70B with 14,400 requests/day.
 
