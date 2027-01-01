@@ -3,7 +3,7 @@ import { sql } from '@vercel/postgres';
 import { initAuthDb } from '@/lib/auth';
 
 function encryptionKey() {
-  const secret = process.env.AUTH_SECRET || process.env.POSTGRES_URL;
+  const secret = process.env.AUTH_SECRET;
   if (!secret) throw new Error('AUTH_SECRET is required to encrypt provider credentials');
   return createHash('sha256').update(secret).digest();
 }
