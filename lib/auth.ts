@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual, randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@vercel/postgres';
+import { initDb } from '@/lib/db';
 
 const COOKIE = 'sasl_session';
 const SESSION_SECONDS = 60 * 60 * 24 * 7;
@@ -14,6 +15,7 @@ function secret() {
 }
 
 export async function initAuthDb() {
+  await initDb();
   await sql`
     CREATE TABLE IF NOT EXISTS app_users (
       id TEXT PRIMARY KEY,
