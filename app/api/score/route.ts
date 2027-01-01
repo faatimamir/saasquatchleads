@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSessionUser } from '@/lib/auth';
 import Groq from 'groq-sdk';
-import { updateLeadScore, updateQualityScore, updateLeadTier } from '@/lib/db';
+import { updateLeadScore, updateQualityScore, updateLeadTier, getLeadById } from '@/lib/db';
 import { isMekoConfigured, saveMekoMemory, searchMekoContext } from '@/lib/meko';
 
 // Calculate quality score based on data completeness and validity
@@ -39,6 +40,9 @@ function determineTier(aiScore: number, qualityScore: number): 'Hot' | 'Warm' | 
 
 export async function POST(req: NextRequest) {
   const { lead, criteria } = await req.json();
+  const user = lead?.id ? await getSessionUser(req) : null;
+  if (lead?.id && !user) return NextResponse.json({ error: 'Please sign in to score saved leads', code: 'UNAUTHENTICATED' }, { status: 401 });
+  if (lead?.id && !(await getLeadById(lead.id, user!.id))) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
 
   if (!process.env.GROQ_API_KEY) {
     return NextResponse.json({ error: 'GROQ_API_KEY not configured' }, { status: 500 });
@@ -107,9 +111,9 @@ Respond with ONLY valid JSON, no markdown, no explanation:
     if (lead.id) {
       const tier = determineTier(result.score, qualityScore);
       await Promise.all([
-        updateLeadScore(lead.id, result.score, result.reason, result.fit_level, result.talking_points),
-        updateQualityScore(lead.id, qualityScore),
-        updateLeadTier(lead.id, tier),
+        updateLeadScore(lead.id, result.score, result.reason, result.fit_level, user!.id, result.talking_points),
+        updateQualityScore(lead.id, qualityScore, user!.id),
+        updateLeadTier(lead.id, tier, user!.id),
       ]);
     }
 
