@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Download, TrendingUp, Users, Target, AtSign } from 'lucide-react';
 import SearchForm from '@/components/SearchForm';
 import LeadsTable from '@/components/LeadsTable';
@@ -9,6 +10,7 @@ import { Lead } from '@/lib/types';
 import Papa from 'papaparse';
 
 export default function HomePage() {
+  const router = useRouter();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -49,13 +51,15 @@ export default function HomePage() {
         body: JSON.stringify({ ...lead, search_location: currentLocation }),
       });
       const data = await res.json();
+      if (res.status === 401) { router.push('/signup'); return; }
+      if (!res.ok) throw new Error(data.error || 'Could not save lead');
       if (data.isDuplicate) {
         setSaveStats((prev) => ({ ...prev, duplicates: prev.duplicates + 1 }));
       } else {
         setSavedIds((prev) => new Set([...prev, lead.place_id]));
         setSaveStats((prev) => ({ ...prev, saved: prev.saved + 1 }));
       }
-    } catch { /* silent */ }
+    } catch (e: any) { setError(e.message || 'Could not save this lead'); }
   };
 
   const exportCSV = () => {
