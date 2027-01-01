@@ -18,8 +18,8 @@ export async function POST(req: NextRequest) {
 
   let mekoContext = '';
   let mekoSearchStatus: 'used' | 'not_configured' | 'unavailable' =
-    isMekoConfigured() ? 'used' : 'not_configured';
-  if (isMekoConfigured()) {
+    isMekoConfigured() && !user ? 'used' : 'not_configured';
+  if (isMekoConfigured() && !user) {
     try {
       mekoContext = await searchMekoContext(
         `Previous research, sales conversations, and outreach history for ${lead.company_name}.`,
@@ -68,7 +68,7 @@ Respond with ONLY valid JSON, no markdown:
     const result = JSON.parse(jsonMatch[0]);
 
     let mekoMemoryStatus: 'saved' | 'not_configured' | 'failed' =
-      isMekoConfigured() ? 'saved' : 'not_configured';
+      isMekoConfigured() && !user ? 'saved' : 'not_configured';
     if (isMekoConfigured()) {
       try {
         await saveMekoMemory(
