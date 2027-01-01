@@ -7,7 +7,6 @@ import { SavedLead, PIPELINE_STATUSES, STATUS_COLORS, PipelineStatus } from '@/l
 import LeadsTable from '@/components/LeadsTable';
 import KanbanBoard from '@/components/KanbanBoard';
 import InsightsCard from '@/components/InsightsCard';
-import Papa from 'papaparse';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -119,34 +118,29 @@ export default function DashboardPage() {
     }
   };
 
-  const exportCSV = () => {
+  const exportCSV = async () => {
     if (leads.length === 0) return;
-    const csv = Papa.unparse(
-      leads.map((l) => ({
-        Company: l.company_name,
-        Address: l.address,
-        Phone: l.phone,
-        Website: l.website,
-        Industry: l.industry,
-        Rating: l.rating,
-        Reviews: l.review_count,
-        Status: l.status,
-        'AI Score': l.ai_score ?? '',
-        'Fit Level': l.ai_fit_level ?? '',
-        'AI Reason': l.ai_score_reason ?? '',
-        'Enriched Email': l.enriched_email ?? '',
-        Notes: l.notes ?? '',
-        'Maps URL': l.maps_url,
-        'Saved At': l.saved_at,
-      }))
-    );
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pipeline-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    setActionError(null);
+    try {
+      const res = await fetch('/api/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ format: 'csv', leadIds: leads.map(l => l.id) }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'CSV export failed');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `leads-${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error: any) {
+      setActionError(error?.message || 'CSV export failed');
+    }
   };
 
   const exportCRM = async (format: 'salesforce' | 'hubspot' | 'crm-generic') => {
