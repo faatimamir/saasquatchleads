@@ -5,8 +5,14 @@ import { getAllLeads } from '@/lib/db';
 export async function POST(req: NextRequest) {
   const { user, response } = await requireSession(req);
   if (!user) return response;
-  const { format = 'csv', leadIds, filterTier } = await req.json();
   try {
+    const body = await req.json().catch(() => ({}));
+    const format = body.format || 'csv';
+    const leadIds = body.leadIds;
+    const filterTier = body.filterTier;
+    if (!['csv', 'salesforce', 'hubspot', 'crm-generic'].includes(format)) return NextResponse.json({ error: 'Unsupported export format' }, { status: 400 });
+    if (leadIds !== undefined && (!Array.isArray(leadIds) || leadIds.length > 5000 || leadIds.some((id: unknown) => typeof id !== 'string'))) return NextResponse.json({ error: 'Invalid lead selection' }, { status: 400 });
+    if (filterTier !== undefined && !['Hot', 'Warm', 'Cold'].includes(filterTier)) return NextResponse.json({ error: 'Invalid lead tier' }, { status: 400 });
     let leads = (await getAllLeads(user.id)).filter((l: any) => !l.duplicate_of);
 
     if (leadIds && Array.isArray(leadIds)) {
@@ -38,10 +44,13 @@ export async function POST(req: NextRequest) {
   }
 }
 
-function escapeCsv(str: string): string {
-  if (!str) return '';
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-    return `"${str.replace(/"/g, '""')}"`;
+function escapeCsv(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  let str = String(value);
+  // Prevent spreadsheet formula execution when opening exported lead data.
+  if (/^\s*[=+@-]/.test(str)) str = "'" + str;
+  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+    return '"' + str.replace(/"/g, '""') + '"';
   }
   return str;
 }

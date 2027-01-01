@@ -7,7 +7,6 @@ import { SavedLead, PIPELINE_STATUSES, STATUS_COLORS, PipelineStatus } from '@/l
 import LeadsTable from '@/components/LeadsTable';
 import KanbanBoard from '@/components/KanbanBoard';
 import InsightsCard from '@/components/InsightsCard';
-import Papa from 'papaparse';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -24,6 +23,7 @@ export default function DashboardPage() {
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const crmDropdownRef = useRef<HTMLDivElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -35,6 +35,9 @@ export default function DashboardPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not load your leads');
       setLeads(data.leads || []);
+      setActionError(null);
+    } catch (error: any) {
+      setActionError(error?.message || 'Could not load leads. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -53,30 +56,33 @@ export default function DashboardPage() {
   }, []);
 
   const handleDelete = async (id: string) => {
-    await fetch('/api/leads', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    });
-    setLeads((prev) => prev.filter((l) => l.id !== id));
+    setActionError(null);
+    try {
+      const res = await fetch('/api/leads', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not delete lead');
+      setLeads((prev) => prev.filter((l) => l.id !== id));
+    } catch (error: any) { setActionError(error?.message || 'Could not delete lead'); }
   };
 
   const handleStatusChange = async (id: string, status: string) => {
-    await fetch('/api/leads', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, status }),
-    });
-    setLeads((prev) => prev.map((l) => l.id === id ? { ...l, status: status as SavedLead['status'] } : l));
+    setActionError(null);
+    try {
+      const res = await fetch('/api/leads', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not update lead status');
+      setLeads((prev) => prev.map((l) => l.id === id ? { ...l, status: status as SavedLead['status'] } : l));
+    } catch (error: any) { setActionError(error?.message || 'Could not update lead status'); }
   };
 
   const handleNotesChange = async (id: string, notes: string) => {
-    await fetch('/api/leads', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, notes }),
-    });
-    setLeads((prev) => prev.map((l) => l.id === id ? { ...l, notes } : l));
+    setActionError(null);
+    try {
+      const res = await fetch('/api/leads', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, notes }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not save notes');
+      setLeads((prev) => prev.map((l) => l.id === id ? { ...l, notes } : l));
+    } catch (error: any) { setActionError(error?.message || 'Could not save notes'); }
   };
 
   const handleScoreComplete = (id: string, score: number, fitLevel: string, reason: string) => {
@@ -101,43 +107,40 @@ export default function DashboardPage() {
         setImportResult(`Error: ${data.error}`);
       } else {
         const skippedMsg = data.skipped > 0 ? `, ${data.skipped} skipped (duplicates)` : '';
-        setImportResult(`Imported ${data.imported} leads${skippedMsg}`);
+        setImportResult(`Imported ${data.imported} leads${skippedMsg}${data.invalid ? `, ${data.invalid} invalid rows` : ''}`);
         fetchLeads();
       }
+    } catch (error: any) {
+      setImportResult(`Error: ${error?.message || 'CSV import failed'}`);
     } finally {
       setImporting(false);
       if (importInputRef.current) importInputRef.current.value = '';
     }
   };
 
-  const exportCSV = () => {
+  const exportCSV = async () => {
     if (leads.length === 0) return;
-    const csv = Papa.unparse(
-      leads.map((l) => ({
-        Company: l.company_name,
-        Address: l.address,
-        Phone: l.phone,
-        Website: l.website,
-        Industry: l.industry,
-        Rating: l.rating,
-        Reviews: l.review_count,
-        Status: l.status,
-        'AI Score': l.ai_score ?? '',
-        'Fit Level': l.ai_fit_level ?? '',
-        'AI Reason': l.ai_score_reason ?? '',
-        'Enriched Email': l.enriched_email ?? '',
-        Notes: l.notes ?? '',
-        'Maps URL': l.maps_url,
-        'Saved At': l.saved_at,
-      }))
-    );
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pipeline-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    setActionError(null);
+    try {
+      const res = await fetch('/api/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ format: 'csv', leadIds: leads.map(l => l.id) }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'CSV export failed');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `leads-${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error: any) {
+      setActionError(error?.message || 'CSV export failed');
+    }
   };
 
   const exportCRM = async (format: 'salesforce' | 'hubspot' | 'crm-generic') => {
@@ -149,13 +152,16 @@ export default function DashboardPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ format, leadIds: leads.map(l => l.id) }),
       });
+      if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.error || 'CRM export failed'); }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `leads-export-${format}-${new Date().toISOString().split('T')[0]}.csv`;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error: any) {
+      setActionError(error?.message || 'CRM export failed');
     } finally {
       setExporting(false);
     }
@@ -278,6 +284,8 @@ export default function DashboardPage() {
           </div>
         ))}
       </div>
+
+      {actionError && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{actionError}<button onClick={() => setActionError(null)} className="ml-3 underline">Dismiss</button></div>}
 
       {/* Import result toast */}
       {importResult && (

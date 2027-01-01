@@ -1,21 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { getLeadById } from '@/lib/db';
-import { getUserGroqKey } from '@/lib/provider-settings';
-import Groq from 'groq-sdk';
+import { generateForUser } from '@/lib/ai-provider';
 import { isMekoConfigured, saveMekoMemory, searchMekoContext } from '@/lib/meko';
 
 export async function POST(req: NextRequest) {
-  const { lead, senderName, senderCompany, value_prop } = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object' || !body.lead || typeof body.lead !== 'object' || typeof body.lead.company_name !== 'string' || !body.lead.company_name.trim()) {
+    return NextResponse.json({ error: 'A valid lead with a company name is required' }, { status: 400 });
+  }
+  const lead = body.lead;
+  const senderName = typeof body.senderName === 'string' ? body.senderName.slice(0, 120) : '';
+  const senderCompany = typeof body.senderCompany === 'string' ? body.senderCompany.slice(0, 160) : '';
+  const value_prop = typeof body.value_prop === 'string' ? body.value_prop.slice(0, 1000) : '';
   const isSavedLead = Boolean(lead?.saved_at);
   const user = isSavedLead ? await getSessionUser(req) : null;
   if (isSavedLead && !user) return NextResponse.json({ error: 'Please sign in to generate outreach for saved leads', code: 'UNAUTHENTICATED' }, { status: 401 });
   if (isSavedLead && !(await getLeadById(lead.id, user!.id))) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
-  const personalKey = user ? await getUserGroqKey(user.id) : null;
-  const groqApiKey = personalKey || process.env.GROQ_API_KEY;
-  if (!groqApiKey) return NextResponse.json({ error: 'Add a Groq API key in Workspace settings or configure GROQ_API_KEY on the server' }, { status: 500 });
-  const groq = new Groq({ apiKey: groqApiKey });
-
   let mekoContext = '';
   let mekoSearchStatus: 'used' | 'not_configured' | 'unavailable' =
     isMekoConfigured() && !user ? 'used' : 'not_configured';
@@ -55,14 +56,7 @@ Respond with ONLY valid JSON, no markdown:
 }`;
 
   try {
-    const completion = await groq.chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
-      max_tokens: 600,
-      temperature: 0.7,
-      messages: [{ role: 'user', content: prompt }],
-    });
-
-    const text = completion.choices[0].message.content || '';
+    const text = await generateForUser(user?.id || null, prompt, { maxTokens: 600, temperature: 0.7 });
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) throw new Error('No JSON found in response');
     const result = JSON.parse(jsonMatch[0]);

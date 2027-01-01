@@ -6,7 +6,6 @@ function stringSimilarity(str1: string, str2: string): number {
   const s1 = str1.toLowerCase().trim();
   const s2 = str2.toLowerCase().trim();
   if (s1 === s2) return 1;
-  if (s1.includes(s2) || s2.includes(s1)) return 0.8;
   const longer = s1.length > s2.length ? s1 : s2;
   const shorter = s1.length > s2.length ? s2 : s1;
   if (longer.length === 0) return 1;
@@ -35,15 +34,20 @@ function getEditDistance(s1: string, s2: string): number {
   return costs[s2.length];
 }
 
+function normalizeDomain(value: string): string {
+  try { return new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`).hostname.toLowerCase().replace(/^www\./, ''); }
+  catch { return ''; }
+}
+function normalizePhone(value: string): string { return value.replace(/\D/g, ''); }
 function computeSimilarity(target: any, dup: any): number {
   let score = 0;
-  if (target.website && dup.website === target.website) score += 40;
-  else if (target.website && dup.website)
-    score += stringSimilarity(target.website, dup.website) * 30;
-  if (target.phone && dup.phone === target.phone) score += 40;
-  else if (target.phone && dup.phone)
-    score += stringSimilarity(target.phone, dup.phone) * 30;
-  score += stringSimilarity(target.company_name, dup.company_name) * 20;
+  const targetDomain = normalizeDomain(target.website || '');
+  const duplicateDomain = normalizeDomain(dup.website || '');
+  if (targetDomain && duplicateDomain && targetDomain === duplicateDomain) score += 60;
+  const targetPhone = normalizePhone(target.phone || '');
+  const duplicatePhone = normalizePhone(dup.phone || '');
+  if (targetPhone && duplicatePhone && targetPhone === duplicatePhone) score += 50;
+  score += stringSimilarity(target.company_name || '', dup.company_name || '') * 20;
   return Math.min(100, score);
 }
 
@@ -60,6 +64,7 @@ export async function POST(req: NextRequest) {
       company_name: (targetLead as any).company_name,
       website: (targetLead as any).website,
       phone: (targetLead as any).phone,
+      address: (targetLead as any).address,
     }, user.id);
 
     const scoredDuplicates = candidates
@@ -110,6 +115,7 @@ export async function GET(req: NextRequest) {
         company_name: lead.company_name,
         website: lead.website,
         phone: lead.phone,
+        address: lead.address,
       }, user.id);
       for (const dup of candidates as any[]) {
         if (dup.id === lead.id || dup.duplicate_of) continue;

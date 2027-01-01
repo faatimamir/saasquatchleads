@@ -1,120 +1,50 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { requireSession } from '@/lib/auth';
-import { getAnalytics, getLeadsByTier, getAllLeads } from '@/lib/db';
+import { getAnalytics } from '@/lib/db';
 
 export async function GET(req: NextRequest) {
   const { user, response } = await requireSession(req);
   if (!user) return response;
   try {
-    const [analytics, hotLeads, warmLeads, coldLeads, allLeads] = await Promise.all([
-      getAnalytics(user.id),
-      getLeadsByTier('Hot', user.id),
-      getLeadsByTier('Warm', user.id),
-      getLeadsByTier('Cold', user.id),
-      getAllLeads(user.id),
-    ]);
-
-    const activeLeads = allLeads.filter((l: any) => !l.duplicate_of);
-    const avgQualityScore =
-      activeLeads.reduce((sum: number, l: any) => sum + (l.quality_score || 0), 0) /
-      Math.max(activeLeads.length, 1);
-    const contactRate =
-      analytics.total > 0
-        ? ((analytics.contacted / analytics.total) * 100).toFixed(1)
-        : '0';
-
-    const industryBreakdown: Record<string, number> = {};
-    activeLeads.forEach((lead: any) => {
-      const key = lead.industry || 'Unknown';
-      industryBreakdown[key] = (industryBreakdown[key] || 0) + 1;
-    });
+    const analytics = await getAnalytics(user.id);
+    const total = analytics.total;
+    const byTier = analytics.byTier;
+    const hot = byTier.Hot || { count: 0, avgScore: 0 };
+    const warm = byTier.Warm || { count: 0, avgScore: 0 };
+    const cold = byTier.Cold || { count: 0, avgScore: 0 };
+    const percentage = (count: number) => ((count / Math.max(total, 1)) * 100).toFixed(1) + '%';
 
     return NextResponse.json({
       overview: {
-        totalLeads: analytics.total,
-        avgScore: Number(analytics.avgScore).toFixed(1),
-        avgQualityScore: avgQualityScore.toFixed(1),
-        contactRate: contactRate + '%',
+        totalLeads: total,
+        avgScore: analytics.avgScore.toFixed(1),
+        avgQualityScore: analytics.avgQualityScore.toFixed(1),
+        contactRate: percentage(analytics.contacted),
         contacted: analytics.contacted,
       },
       segmentation: {
-        hot: {
-          count: hotLeads.length,
-          percentage: ((hotLeads.length / Math.max(analytics.total, 1)) * 100).toFixed(1) + '%',
-          avgScore:
-            hotLeads.length > 0
-              ? (hotLeads.reduce((s: number, l: any) => s + (l.ai_score || 0), 0) / hotLeads.length).toFixed(1)
-              : 0,
-        },
-        warm: {
-          count: warmLeads.length,
-          percentage: ((warmLeads.length / Math.max(analytics.total, 1)) * 100).toFixed(1) + '%',
-          avgScore:
-            warmLeads.length > 0
-              ? (warmLeads.reduce((s: number, l: any) => s + (l.ai_score || 0), 0) / warmLeads.length).toFixed(1)
-              : 0,
-        },
-        cold: {
-          count: coldLeads.length,
-          percentage: ((coldLeads.length / Math.max(analytics.total, 1)) * 100).toFixed(1) + '%',
-          avgScore:
-            coldLeads.length > 0
-              ? (coldLeads.reduce((s: number, l: any) => s + (l.ai_score || 0), 0) / coldLeads.length).toFixed(1)
-              : 0,
-        },
+        hot: { count: hot.count, percentage: percentage(hot.count), avgScore: hot.avgScore.toFixed(1) },
+        warm: { count: warm.count, percentage: percentage(warm.count), avgScore: warm.avgScore.toFixed(1) },
+        cold: { count: cold.count, percentage: percentage(cold.count), avgScore: cold.avgScore.toFixed(1) },
       },
       byStatus: analytics.byStatus,
-      topIndustries: Object.entries(industryBreakdown)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
-        .map(([industry, count]) => ({ industry, count })),
-      recommendations: generateRecommendations(hotLeads, warmLeads, coldLeads, analytics),
+      topIndustries: analytics.topIndustries,
+      recommendations: generateRecommendations(hot.count, warm.count, cold.count, analytics.contacted, total),
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const requestId = randomUUID();
+    console.error(JSON.stringify({ event: 'analytics_failed', requestId, message: err?.message || 'Unknown error' }));
+    return NextResponse.json({ error: 'Could not load analytics', requestId }, { status: 500 });
   }
 }
 
-function generateRecommendations(
-  hotLeads: any[],
-  warmLeads: any[],
-  coldLeads: any[],
-  analytics: any
-) {
-  const recommendations = [];
-
-  if (hotLeads.length === 0) {
-    recommendations.push({
-      priority: 'high',
-      message: 'No hot leads yet. Run AI scoring on your warm leads to identify high-potential prospects.',
-    });
-  } else if (hotLeads.length < 5) {
-    recommendations.push({
-      priority: 'medium',
-      message: `Only ${hotLeads.length} hot lead${hotLeads.length === 1 ? '' : 's'}. Reach out to top warm leads to grow your pipeline.`,
-    });
-  }
-
-  if (analytics.contacted < Math.min(hotLeads.length, 3)) {
-    recommendations.push({
-      priority: 'high',
-      message: "You have hot leads that haven't been contacted yet. Start outreach to convert opportunities.",
-    });
-  }
-
-  if (coldLeads.length > analytics.total * 0.5) {
-    recommendations.push({
-      priority: 'medium',
-      message: 'Over 50% of leads are cold. Refine your ICP or enrich data to improve scoring.',
-    });
-  }
-
-  if (!recommendations.length) {
-    recommendations.push({
-      priority: 'low',
-      message: 'Great job! Your pipeline looks healthy. Keep reaching out to hot leads.',
-    });
-  }
-
+function generateRecommendations(hot: number, warm: number, cold: number, contacted: number, total: number) {
+  const recommendations: { priority: string; message: string }[] = [];
+  if (hot === 0) recommendations.push({ priority: 'high', message: 'No hot leads yet. Score your saved leads to identify high-potential prospects.' });
+  else if (hot < 5) recommendations.push({ priority: 'medium', message: `Only ${hot} hot lead${hot === 1 ? '' : 's'}. Review your top warm leads for outreach.` });
+  if (contacted < Math.min(hot, 3)) recommendations.push({ priority: 'high', message: 'You have hot leads that have not been contacted. Start outreach to move them forward.' });
+  if (total > 0 && cold > total * 0.5) recommendations.push({ priority: 'medium', message: 'More than half of your leads are cold. Review your ICP or enrich incomplete records.' });
+  if (!recommendations.length) recommendations.push({ priority: 'low', message: 'Your pipeline has no immediate warning signs. Keep lead statuses and outreach activity up to date.' });
   return recommendations;
 }
