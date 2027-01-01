@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Download, RefreshCw, LayoutDashboard, FileSpreadsheet, Kanban, List, Upload, ChevronDown } from 'lucide-react';
 import { SavedLead, PIPELINE_STATUSES, STATUS_COLORS, PipelineStatus } from '@/lib/types';
 import LeadsTable from '@/components/LeadsTable';
@@ -9,6 +10,7 @@ import InsightsCard from '@/components/InsightsCard';
 import Papa from 'papaparse';
 
 export default function DashboardPage() {
+  const router = useRouter();
   const [leads, setLeads] = useState<SavedLead[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
@@ -29,7 +31,9 @@ export default function DashboardPage() {
     setLoading(true);
     try {
       const res = await fetch('/api/leads');
+      if (res.status === 401) { router.replace('/login'); return; }
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not load your leads');
       setLeads(data.leads || []);
     } finally {
       setLoading(false);
@@ -193,7 +197,7 @@ export default function DashboardPage() {
             <LayoutDashboard className="w-7 h-7 text-emerald-400" />
             Lead Pipeline
           </h1>
-          <p className="text-gray-400">Track, manage, and export your saved leads</p>
+          <p className="text-gray-400">Your workspace for saved prospects, AI qualification, outreach, and pipeline tracking</p>
         </div>
         <div className="flex gap-2 flex-wrap items-center">
           {/* View toggle */}

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireSession } from '@/lib/auth';
 import { findDuplicates, markAsDuplicate, getAllLeads } from '@/lib/db';
 
 function stringSimilarity(str1: string, str2: string): number {
@@ -47,9 +48,11 @@ function computeSimilarity(target: any, dup: any): number {
 }
 
 export async function POST(req: NextRequest) {
+  const { user, response } = await requireSession(req);
+  if (!user) return response;
   const { leadId, autoMerge } = await req.json();
   try {
-    const allLeads = await getAllLeads();
+    const allLeads = await getAllLeads(user.id);
     const targetLead = allLeads.find((l: any) => l.id === leadId);
     if (!targetLead) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
 
@@ -57,7 +60,7 @@ export async function POST(req: NextRequest) {
       company_name: (targetLead as any).company_name,
       website: (targetLead as any).website,
       phone: (targetLead as any).phone,
-    });
+    }, user.id);
 
     const scoredDuplicates = candidates
       .filter((d: any) => d.id !== leadId && !d.duplicate_of)
@@ -66,7 +69,7 @@ export async function POST(req: NextRequest) {
       .sort((a: any, b: any) => b.similarity_score - a.similarity_score);
 
     if (autoMerge && scoredDuplicates.length > 0) {
-      await Promise.all(scoredDuplicates.map((d: any) => markAsDuplicate(d.id, leadId)));
+      await Promise.all(scoredDuplicates.map((d: any) => markAsDuplicate(d.id, leadId, user.id)));
       return NextResponse.json({
         success: true,
         merged: scoredDuplicates.length,
@@ -94,9 +97,11 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const { user, response } = await requireSession(req);
+  if (!user) return response;
   try {
-    const allLeads = await getAllLeads();
+    const allLeads = await getAllLeads(user.id);
     let mergeCount = 0;
 
     for (const lead of allLeads as any[]) {
@@ -105,12 +110,12 @@ export async function GET() {
         company_name: lead.company_name,
         website: lead.website,
         phone: lead.phone,
-      });
+      }, user.id);
       for (const dup of candidates as any[]) {
         if (dup.id === lead.id || dup.duplicate_of) continue;
         const score = computeSimilarity(lead, dup);
         if (score >= 80) {
-          await markAsDuplicate(dup.id, lead.id);
+          await markAsDuplicate(dup.id, lead.id, user.id);
           mergeCount++;
         }
       }

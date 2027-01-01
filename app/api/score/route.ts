@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSessionUser } from '@/lib/auth';
+import { getUserGroqKey } from '@/lib/provider-settings';
 import Groq from 'groq-sdk';
-import { updateLeadScore, updateQualityScore, updateLeadTier } from '@/lib/db';
+import { updateLeadScore, updateQualityScore, updateLeadTier, getLeadById } from '@/lib/db';
 import { isMekoConfigured, saveMekoMemory, searchMekoContext } from '@/lib/meko';
 
 // Calculate quality score based on data completeness and validity
@@ -39,18 +41,21 @@ function determineTier(aiScore: number, qualityScore: number): 'Hot' | 'Warm' | 
 
 export async function POST(req: NextRequest) {
   const { lead, criteria } = await req.json();
+  const isSavedLead = Boolean(lead?.saved_at);
+  const user = isSavedLead ? await getSessionUser(req) : null;
+  if (isSavedLead && !user) return NextResponse.json({ error: 'Please sign in to score saved leads', code: 'UNAUTHENTICATED' }, { status: 401 });
+  if (isSavedLead && !(await getLeadById(lead.id, user!.id))) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
 
-  if (!process.env.GROQ_API_KEY) {
-    return NextResponse.json({ error: 'GROQ_API_KEY not configured' }, { status: 500 });
-  }
-
-  const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+  const personalKey = user ? await getUserGroqKey(user.id) : null;
+  const groqApiKey = personalKey || process.env.GROQ_API_KEY;
+  if (!groqApiKey) return NextResponse.json({ error: 'Add a Groq API key in Workspace settings or configure GROQ_API_KEY on the server' }, { status: 500 });
+  const groq = new Groq({ apiKey: groqApiKey });
 
   // Meko provides persistent context across scoring sessions and agents.
   let mekoContext = '';
   let mekoSearchStatus: 'used' | 'not_configured' | 'unavailable' =
-    isMekoConfigured() ? 'used' : 'not_configured';
-  if (isMekoConfigured()) {
+    isMekoConfigured() && !user ? 'used' : 'not_configured';
+  if (isMekoConfigured() && !user) {
     try {
       mekoContext = await searchMekoContext(
         `Prior research, scoring decisions, and outreach context for ${lead.company_name} in ${lead.industry || 'unknown industry'}.`,
@@ -104,18 +109,18 @@ Respond with ONLY valid JSON, no markdown, no explanation:
     if (!jsonMatch) throw new Error('No JSON found in response');
     const result = JSON.parse(jsonMatch[0]);
 
-    if (lead.id) {
+    if (isSavedLead) {
       const tier = determineTier(result.score, qualityScore);
       await Promise.all([
-        updateLeadScore(lead.id, result.score, result.reason, result.fit_level, result.talking_points),
-        updateQualityScore(lead.id, qualityScore),
-        updateLeadTier(lead.id, tier),
+        updateLeadScore(lead.id, result.score, result.reason, result.fit_level, user!.id, result.talking_points),
+        updateQualityScore(lead.id, qualityScore, user!.id),
+        updateLeadTier(lead.id, tier, user!.id),
       ]);
     }
 
     let mekoMemoryStatus: 'saved' | 'not_configured' | 'failed' =
-      isMekoConfigured() ? 'saved' : 'not_configured';
-    if (isMekoConfigured()) {
+      isMekoConfigured() && !user ? 'saved' : 'not_configured';
+    if (isMekoConfigured() && !user) {
       try {
         await saveMekoMemory(
           `Lead scoring snapshot — ${lead.company_name} | Industry: ${lead.industry || 'unknown'} | Location: ${lead.address || 'unknown'} | AI score: ${result.score}/10 | Fit: ${result.fit_level} | Tier: ${determineTier(result.score, qualityScore)} | Quality: ${qualityScore}/100 | Reason: ${result.reason} | Talking points: ${(result.talking_points || []).join('; ')}`,

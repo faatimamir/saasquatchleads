@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { saveLead, getAllLeads } from '@/lib/db';
+import { requireSession } from '@/lib/auth';
 
 function parseCSVLine(line: string): string[] {
   const result: string[] = [];
@@ -44,6 +45,8 @@ function pick(row: Record<string, string>, ...keys: string[]): string {
 }
 
 export async function POST(req: NextRequest) {
+  const { user, response } = await requireSession(req);
+  if (!user) return response;
   try {
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
@@ -57,7 +60,7 @@ export async function POST(req: NextRequest) {
     const headers = rawHeaders.map(normalizeKey);
 
     // Load existing leads once to check for duplicates
-    const existingLeads = await getAllLeads() as any[];
+    const existingLeads = await getAllLeads(user.id) as any[];
     const existingWebsites = new Set(existingLeads.map((l) => normalizeUrl(l.website)).filter(Boolean));
     const existingPhones = new Set(existingLeads.map((l) => normalizePhone(l.phone)).filter(Boolean));
     const existingNames = new Set(existingLeads.map((l) => l.company_name.toLowerCase().trim()));
@@ -103,7 +106,7 @@ export async function POST(req: NextRequest) {
           maps_url: pick(row, 'maps_url', 'google_maps', 'map_url', 'maps_link'),
         };
 
-        await saveLead(lead);
+        await saveLead(lead, user.id);
         // Track newly imported leads to catch within-file duplicates too
         if (normWebsite) existingWebsites.add(normWebsite);
         if (normPhone) existingPhones.add(normPhone);
