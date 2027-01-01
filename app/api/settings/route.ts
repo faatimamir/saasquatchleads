@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   try {
     const [profiles, activeProvider, legacyGroq] = await Promise.all([listProviderProfiles(user.id), getActiveProviderId(user.id), getUserGroqKey(user.id)]);
     return NextResponse.json({ profiles, activeProvider, groqKeyConfigured: !!legacyGroq, serverKeyAvailable: !!process.env.GROQ_API_KEY,
-      providers: Object.entries(PROVIDERS).map(([id, p]) => ({ id, name: p.name, defaultModel: p.defaultModel, requiresBaseUrl: id === 'custom' })) });
+      providers: Object.entries(PROVIDERS).map(([id, p]) => ({ id, name: p.name, defaultModel: p.defaultModel })) });
   } catch (error: any) { return NextResponse.json({ error: error.message }, { status: 500 }); }
 }
 export async function PUT(req: NextRequest) {
@@ -30,12 +30,11 @@ export async function PUT(req: NextRequest) {
       await setActiveProvider(user.id, body.activeProvider as ProviderId);
       return NextResponse.json({ success: true, activeProvider: body.activeProvider });
     }
-    const { provider, apiKey, model, baseUrl } = body;
+    const { provider, apiKey, model } = body;
     if (!isProviderId(provider)) return NextResponse.json({ error: 'Choose a supported provider' }, { status: 400 });
     if (typeof model !== 'string' || !model.trim() || model.length > 200) return NextResponse.json({ error: 'Enter a valid model ID' }, { status: 400 });
-    if (provider === 'custom' && (typeof baseUrl !== 'string' || !/^https:\/\//i.test(baseUrl))) return NextResponse.json({ error: 'Custom providers require an HTTPS base URL' }, { status: 400 });
     if (typeof apiKey !== 'string' || (!apiKey.trim() && !(await listProviderProfiles(user.id)).some(p => p.provider === provider))) return NextResponse.json({ error: 'Enter an API key' }, { status: 400 });
-    await saveProviderProfile(user.id, { provider, apiKey: typeof apiKey === 'string' ? apiKey : '', model: model.trim(), baseUrl: typeof baseUrl === 'string' ? baseUrl.trim() : undefined });
+    await saveProviderProfile(user.id, { provider, apiKey: typeof apiKey === 'string' ? apiKey : '', model: model.trim(), baseUrl: undefined });
     return NextResponse.json({ success: true, profiles: await listProviderProfiles(user.id), activeProvider: await getActiveProviderId(user.id) });
   } catch (error: any) { return NextResponse.json({ error: error.message || 'Could not save provider settings' }, { status: 500 }); }
 }

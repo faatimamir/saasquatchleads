@@ -1,15 +1,6 @@
 import { PROVIDERS, ProviderId, ProviderProfile, resolveProvider } from '@/lib/provider-settings';
 type CompletionOptions = { maxTokens?: number; temperature?: number };
 function endpoint(baseUrl: string) { const clean = baseUrl.replace(/\/+$/, ''); return clean.endsWith('/chat/completions') ? clean : clean + '/chat/completions'; }
-function validateCustomUrl(value: string) {
-  let url: URL;
-  try { url = new URL(value); } catch { throw new Error('Enter a valid provider URL'); }
-  const host = url.hostname.toLowerCase();
-  if (url.protocol !== 'https:' || !host || host === 'localhost' || host.endsWith('.localhost') || host === '::1' ||
-      /^(127\.|10\.|192\.168\.|169\.254\.)/.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-      host === '0.0.0.0' || host.endsWith('.local')) throw new Error('Custom provider URL must use a public HTTPS host');
-  return url.toString().replace(/\/$/, '');
-}
 async function readError(response: Response) {
   const body = await response.text();
   try { const parsed = JSON.parse(body); return parsed.error?.message || parsed.message || body; } catch { return body || response.statusText; }
@@ -26,9 +17,8 @@ export async function completeWithProvider(profile: ProviderProfile, prompt: str
     response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: options.maxTokens || 600, temperature: options.temperature ?? 0.4 } }) });
   } else {
-    const rawBase = profile.baseUrl || config.baseUrl;
-    if (!rawBase) throw new Error('Add a base URL for your custom OpenAI-compatible provider');
-    const base = profile.provider === 'custom' ? validateCustomUrl(rawBase) : rawBase;
+    const base = config.baseUrl;
+    if (!base) throw new Error('Provider endpoint is not configured');
     response = await fetch(endpoint(base), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${profile.apiKey}` },
       body: JSON.stringify({ model, max_tokens: options.maxTokens || 600, temperature: options.temperature ?? 0.4, messages: [{ role: 'user', content: prompt }] }) });
   }

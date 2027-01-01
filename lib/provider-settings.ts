@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { sql } from '@vercel/postgres';
 import { initAuthDb } from '@/lib/auth';
 
-export type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'groq' | 'openrouter' | 'deepseek' | 'mistral' | 'together' | 'xai' | 'custom';
+export type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'groq' | 'openrouter' | 'deepseek' | 'mistral' | 'together' | 'xai';
 export type ProviderProfile = { provider: ProviderId; model: string; baseUrl?: string; apiKey: string };
 export type PublicProviderProfile = { provider: ProviderId; model: string; baseUrl?: string; hasKey: boolean; updatedAt: string };
 
@@ -16,7 +16,6 @@ export const PROVIDERS: Record<ProviderId, { name: string; defaultModel: string;
   mistral: { name: 'Mistral', defaultModel: 'mistral-small-latest', baseUrl: 'https://api.mistral.ai/v1', kind: 'openai' },
   together: { name: 'Together AI', defaultModel: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', baseUrl: 'https://api.together.xyz/v1', kind: 'openai' },
   xai: { name: 'xAI', defaultModel: 'grok-2-latest', baseUrl: 'https://api.x.ai/v1', kind: 'openai' },
-  custom: { name: 'Custom OpenAI-compatible', defaultModel: '', kind: 'openai' },
 };
 function encryptionKey() {
   const secret = process.env.AUTH_SECRET;

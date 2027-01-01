@@ -10,8 +10,7 @@ export async function POST(req: NextRequest) {
     const provider = body.provider as ProviderId;
     if (typeof body.apiKey !== 'string' || body.apiKey.length < 10) return NextResponse.json({ error: 'Enter an API key before testing' }, { status: 400 });
     if (typeof body.model !== 'string' || !body.model.trim()) return NextResponse.json({ error: 'Enter a model ID' }, { status: 400 });
-    if (provider === 'custom' && (typeof body.baseUrl !== 'string' || !/^https:\/\//i.test(body.baseUrl))) return NextResponse.json({ error: 'Custom providers require an HTTPS base URL' }, { status: 400 });
-    const message = await testProvider({ provider, apiKey: body.apiKey, model: body.model, baseUrl: body.baseUrl || PROVIDERS[provider].baseUrl });
+    const message = await testProvider({ provider, apiKey: body.apiKey, model: body.model, baseUrl: PROVIDERS[provider].baseUrl });
     return NextResponse.json({ success: true, message });
   } catch (error: any) { return NextResponse.json({ error: error.message || 'Provider connection failed' }, { status: 400 }); }
 }
