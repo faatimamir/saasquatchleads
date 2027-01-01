@@ -5,7 +5,14 @@ import { generateForUser } from '@/lib/ai-provider';
 import { isMekoConfigured, saveMekoMemory, searchMekoContext } from '@/lib/meko';
 
 export async function POST(req: NextRequest) {
-  const { lead, senderName, senderCompany, value_prop } = await req.json();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object' || !body.lead || typeof body.lead !== 'object' || typeof body.lead.company_name !== 'string' || !body.lead.company_name.trim()) {
+    return NextResponse.json({ error: 'A valid lead with a company name is required' }, { status: 400 });
+  }
+  const lead = body.lead;
+  const senderName = typeof body.senderName === 'string' ? body.senderName.slice(0, 120) : '';
+  const senderCompany = typeof body.senderCompany === 'string' ? body.senderCompany.slice(0, 160) : '';
+  const value_prop = typeof body.value_prop === 'string' ? body.value_prop.slice(0, 1000) : '';
   const isSavedLead = Boolean(lead?.saved_at);
   const user = isSavedLead ? await getSessionUser(req) : null;
   if (isSavedLead && !user) return NextResponse.json({ error: 'Please sign in to generate outreach for saved leads', code: 'UNAUTHENTICATED' }, { status: 401 });
