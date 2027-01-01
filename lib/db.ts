@@ -1,6 +1,9 @@
 import { sql } from '@vercel/postgres';
 
+let dbReady: Promise<void> | null = null;
+
 export async function initDb() {
+  if (!dbReady) dbReady = (async () => {
   await sql`
     CREATE TABLE IF NOT EXISTS saved_leads (
       id TEXT PRIMARY KEY, place_id TEXT NOT NULL, company_name TEXT NOT NULL,
@@ -17,6 +20,8 @@ export async function initDb() {
   await sql`ALTER TABLE saved_leads ADD COLUMN IF NOT EXISTS user_id TEXT`;
   await sql`ALTER TABLE saved_leads DROP CONSTRAINT IF EXISTS saved_leads_place_id_key`;
   await sql`CREATE UNIQUE INDEX IF NOT EXISTS saved_leads_user_place_idx ON saved_leads (user_id, place_id)`;
+  })().catch((error) => { dbReady = null; throw error; });
+  await dbReady;
 }
 
 export async function getAllLeads(userId: string) {
