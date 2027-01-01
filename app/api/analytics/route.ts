@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { requireSession } from '@/lib/auth';
 import { getAnalytics } from '@/lib/db';
 
@@ -32,16 +33,10 @@ export async function GET(req: NextRequest) {
       recommendations: generateRecommendations(hot.count, warm.count, cold.count, analytics.contacted, total),
     });
   } catch (err: any) {
-    const requestId = crypto.randomUUID();
+    const requestId = randomUUID();
     console.error(JSON.stringify({ event: 'analytics_failed', requestId, message: err?.message || 'Unknown error' }));
     return NextResponse.json({ error: 'Could not load analytics', requestId }, { status: 500 });
   }
-}
-
-async function getAverageQualityScore(userId: string): Promise<number> {
-  const { sql } = await import('@vercel/postgres');
-  const { rows } = await sql`SELECT AVG(quality_score) AS avg_score FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL`;
-  return Number(rows[0]?.avg_score || 0);
 }
 
 function generateRecommendations(hot: number, warm: number, cold: number, contacted: number, total: number) {
