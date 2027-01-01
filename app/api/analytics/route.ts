@@ -1,14 +1,17 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { requireSession } from '@/lib/auth';
 import { getAnalytics, getLeadsByTier, getAllLeads } from '@/lib/db';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const { user, response } = await requireSession(req);
+  if (!user) return response;
   try {
     const [analytics, hotLeads, warmLeads, coldLeads, allLeads] = await Promise.all([
-      getAnalytics(),
-      getLeadsByTier('Hot'),
-      getLeadsByTier('Warm'),
-      getLeadsByTier('Cold'),
-      getAllLeads(),
+      getAnalytics(user.id),
+      getLeadsByTier('Hot', user.id),
+      getLeadsByTier('Warm', user.id),
+      getLeadsByTier('Cold', user.id),
+      getAllLeads(user.id),
     ]);
 
     const activeLeads = allLeads.filter((l: any) => !l.duplicate_of);
