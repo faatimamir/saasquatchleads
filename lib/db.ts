@@ -115,7 +115,8 @@ export async function getAnalytics(userId: string) {
     total:Number(total.rows[0]?.count || 0),
     byTier:Object.fromEntries(byTier.rows.map(r=>[r.lead_tier,{count:Number(r.count),avgScore:Number(r.avg_score || 0)}])),
     byStatus:Object.fromEntries(byStatus.rows.map(r=>[r.status,Number(r.count)])),
-    avgScore:Number(avgScore.rows[0]?.avg_score || 0),\n    avgQualityScore:Number(avgScore.rows[0]?.avg_quality_score || 0),
+    avgScore:Number(avgScore.rows[0]?.avg_score || 0),
+    avgQualityScore:Number(avgScore.rows[0]?.avg_quality_score || 0),
     contacted:Number(contacted.rows[0]?.count || 0),
     topIndustries:industries.rows.map(r=>({industry:String(r.industry),count:Number(r.count)})),
   };
