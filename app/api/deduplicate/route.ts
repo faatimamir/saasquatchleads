@@ -43,10 +43,10 @@ function computeSimilarity(target: any, dup: any): number {
   let score = 0;
   const targetDomain = normalizeDomain(target.website || '');
   const duplicateDomain = normalizeDomain(dup.website || '');
-  if (targetDomain && duplicateDomain && targetDomain === duplicateDomain) score += 40;
+  if (targetDomain && duplicateDomain && targetDomain === duplicateDomain) score += 60;
   const targetPhone = normalizePhone(target.phone || '');
   const duplicatePhone = normalizePhone(dup.phone || '');
-  if (targetPhone && duplicatePhone && targetPhone === duplicatePhone) score += 40;
+  if (targetPhone && duplicatePhone && targetPhone === duplicatePhone) score += 50;
   score += stringSimilarity(target.company_name || '', dup.company_name || '') * 20;
   return Math.min(100, score);
 }
