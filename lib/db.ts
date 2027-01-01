@@ -87,12 +87,12 @@ export async function getLeadById(id: string, userId: string) {
   const { rows } = await sql`SELECT * FROM saved_leads WHERE id=${id} AND user_id=${userId} LIMIT 1`;
   return rows[0] ?? null;
 }
-export async function findDuplicates(lead: {company_name:string;website:string;phone:string}, userId: string) {
+export async function findDuplicates(lead: {company_name:string;website:string;phone:string;address?:string}, userId: string) {
   const { rows } = await sql`
     SELECT * FROM saved_leads
     WHERE user_id=${userId} AND duplicate_of IS NULL AND (
       (${lead.company_name.trim()} <> '' AND regexp_replace(lower(company_name), '[^a-z0-9]', '', 'g') =
-        regexp_replace(lower(${lead.company_name.trim()}), '[^a-z0-9]', '', 'g'))
+        regexp_replace(lower(${lead.company_name.trim()}), '[^a-z0-9]', '', 'g')\n        AND (regexp_replace(lower(COALESCE(address,'')), '[^a-z0-9]', '', 'g') = regexp_replace(lower(${lead.address || ''}), '[^a-z0-9]', '', 'g') OR COALESCE(address,'') = '' OR ${lead.address || ''} = ''))
       OR (${lead.website.trim()} <> '' AND split_part(regexp_replace(lower(trim(website)), '^https?://(www\\.)?', ''), '/', 1) =
         split_part(regexp_replace(lower(trim(${lead.website})), '^https?://(www\\.)?', ''), '/', 1))
       OR (${lead.phone.replace(/\D/g, '')} <> '' AND regexp_replace(phone, '[^0-9]', '', 'g') = ${lead.phone.replace(/\D/g, '')})
