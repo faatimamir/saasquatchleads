@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     if (parsed.data.length > MAX_ROWS) return NextResponse.json({ error: `Import is limited to ${MAX_ROWS.toLocaleString()} rows per file` }, { status: 413 });
 
     const existing = await getAllLeads(user.id) as any[];
-    const names = new Set(existing.map(lead => normalizeName(String(lead.company_name || ''))).filter(Boolean));
+    const names = new Set(existing.map(lead => `${normalizeName(String(lead.company_name || ''))}:${normalizeName(String(lead.address || ''))}`).filter(Boolean));
     const websites = new Set(existing.map(lead => normalizeWebsite(String(lead.website || ''))).filter(Boolean));
     const phones = new Set(existing.map(lead => normalizePhone(String(lead.phone || ''))).filter(Boolean));
     let imported = 0, skipped = 0, invalid = 0;
@@ -72,8 +72,10 @@ export async function POST(req: NextRequest) {
       const website = value(row, 'website', 'url', 'web', 'domain', 'homepage');
       const domain = normalizeWebsite(website);
       const phoneKey = normalizePhone(phone);
-      const nameKey = normalizeName(companyName);
-      if ((website && !domain) || (domain && websites.has(domain)) || (phoneKey && phones.has(phoneKey)) || (nameKey && names.has(nameKey))) {
+      const address = value(row, 'address', 'location', 'street', 'full_address');
+      const nameKey = `${normalizeName(companyName)}:${normalizeName(address)}`;
+      if (website && !domain) { invalid++; if (errors.length < 5) errors.push(`Row ${index + 2}: website URL is invalid`); continue; }
+      if ((domain && websites.has(domain)) || (phoneKey && phones.has(phoneKey)) || (nameKey && names.has(nameKey))) {
         skipped++;
         continue;
       }
@@ -86,7 +88,6 @@ export async function POST(req: NextRequest) {
         invalid++; if (errors.length < 5) errors.push(`Row ${index + 2}: rating or review count is invalid`); continue;
       }
 
-      const address = value(row, 'address', 'location', 'street', 'full_address');
       const industry = value(row, 'industry', 'sector', 'type', 'category', 'business_type');
       const identity = domain ? `domain:${domain}` : phoneKey ? `phone:${phoneKey}` : `name:${nameKey}|address:${normalizeName(address)}|industry:${normalizeName(industry)}`;
       const id = `import_${stableId(identity)}`;
