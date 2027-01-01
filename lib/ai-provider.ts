@@ -9,17 +9,17 @@ export async function completeWithProvider(profile: ProviderProfile, prompt: str
   const config = PROVIDERS[profile.provider], model = profile.model || config.defaultModel;
   let response: Response;
   if (config.kind === 'anthropic') {
-    response = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
+    response = await fetchProvider('https://api.anthropic.com/v1/messages', { method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': profile.apiKey, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({ model, max_tokens: options.maxTokens || 600, temperature: options.temperature ?? 0.4, messages: [{ role: 'user', content: prompt }] }) });
   } else if (config.kind === 'gemini') {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(profile.apiKey)}`;
-    response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
+    response = await fetchProvider(url, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: options.maxTokens || 600, temperature: options.temperature ?? 0.4 } }) });
   } else {
     const base = config.baseUrl;
     if (!base) throw new Error('Provider endpoint is not configured');
-    response = await fetch(endpoint(base), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${profile.apiKey}` },
+    response = await fetchProvider(endpoint(base), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${profile.apiKey}` },
       body: JSON.stringify({ model, max_tokens: options.maxTokens || 600, temperature: options.temperature ?? 0.4, messages: [{ role: 'user', content: prompt }] }) });
   }
   if (!response.ok) throw new Error(`${config.name} request failed (${response.status}): ${await readError(response)}`);
