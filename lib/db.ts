@@ -20,6 +20,9 @@ export async function initDb() {
   await sql`ALTER TABLE saved_leads ADD COLUMN IF NOT EXISTS user_id TEXT`;
   await sql`ALTER TABLE saved_leads DROP CONSTRAINT IF EXISTS saved_leads_place_id_key`;
   await sql`CREATE UNIQUE INDEX IF NOT EXISTS saved_leads_user_place_idx ON saved_leads (user_id, place_id)`;
+  await sql`CREATE INDEX IF NOT EXISTS saved_leads_user_saved_idx ON saved_leads (user_id, saved_at DESC)`;
+  await sql`CREATE INDEX IF NOT EXISTS saved_leads_user_website_idx ON saved_leads (user_id, lower(trim(website))) WHERE website <> ''`;
+  await sql`CREATE INDEX IF NOT EXISTS saved_leads_user_phone_idx ON saved_leads (user_id, phone) WHERE phone <> ''`;
   })().catch((error) => { dbReady = null; throw error; });
   await dbReady;
 }
@@ -84,20 +87,34 @@ export async function getLeadById(id: string, userId: string) {
 }
 export async function findDuplicates(lead: {company_name:string;website:string;phone:string}, userId: string) {
   const { rows } = await sql`
-    SELECT * FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL AND (
-      LOWER(company_name)=LOWER(${lead.company_name}) OR
-      (website=${lead.website} AND website!='') OR (phone=${lead.phone} AND phone!='')
-    ) LIMIT 5
+    SELECT * FROM saved_leads
+    WHERE user_id=${userId} AND duplicate_of IS NULL AND (
+      (${lead.company_name.trim()} <> '' AND regexp_replace(lower(company_name), '[^a-z0-9]', '', 'g') =
+        regexp_replace(lower(${lead.company_name.trim()}), '[^a-z0-9]', '', 'g'))
+      OR (${lead.website.trim()} <> '' AND split_part(regexp_replace(lower(trim(website)), '^https?://(www\\.)?', ''), '/', 1) =
+        split_part(regexp_replace(lower(trim(${lead.website})), '^https?://(www\\.)?', ''), '/', 1))
+      OR (${lead.phone.replace(/\\D/g, '')} <> '' AND regexp_replace(phone, '[^0-9]', '', 'g') = ${lead.phone.replace(/\\D/g, '')})
+    )
+    ORDER BY saved_at DESC
+    LIMIT 25
   `;
   return rows;
 }
 export async function getAnalytics(userId: string) {
-  const [total,byTier,byStatus,avgScore,contacted]=await Promise.all([
+  const [total,byTier,byStatus,avgScore,contacted,industries]=await Promise.all([
     sql`SELECT COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL`,
-    sql`SELECT lead_tier,COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL GROUP BY lead_tier`,
+    sql`SELECT COALESCE(lead_tier,'Warm') AS lead_tier, COUNT(*) AS count, AVG(ai_score) AS avg_score FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL GROUP BY COALESCE(lead_tier,'Warm')`,
     sql`SELECT status,COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL GROUP BY status`,
     sql`SELECT AVG(ai_score) AS avg_score FROM saved_leads WHERE user_id=${userId} AND ai_score IS NOT NULL AND duplicate_of IS NULL`,
     sql`SELECT COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND status='Contacted' AND duplicate_of IS NULL`,
+    sql`SELECT COALESCE(NULLIF(trim(industry),''),'Unknown') AS industry, COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL GROUP BY 1 ORDER BY count DESC LIMIT 5`,
   ]);
-  return { total:Number(total.rows[0].count), byTier:Object.fromEntries(byTier.rows.map(r=>[r.lead_tier,Number(r.count)])), byStatus:Object.fromEntries(byStatus.rows.map(r=>[r.status,Number(r.count)])), avgScore:avgScore.rows[0].avg_score||0, contacted:Number(contacted.rows[0].count) };
+  return {
+    total:Number(total.rows[0]?.count || 0),
+    byTier:Object.fromEntries(byTier.rows.map(r=>[r.lead_tier,{count:Number(r.count),avgScore:Number(r.avg_score || 0)}])),
+    byStatus:Object.fromEntries(byStatus.rows.map(r=>[r.status,Number(r.count)])),
+    avgScore:Number(avgScore.rows[0]?.avg_score || 0),
+    contacted:Number(contacted.rows[0]?.count || 0),
+    topIndustries:industries.rows.map(r=>({industry:String(r.industry),count:Number(r.count)})),
+  };
 }
