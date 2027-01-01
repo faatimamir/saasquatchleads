@@ -1,15 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSessionUser } from '@/lib/auth';
+import { getLeadById } from '@/lib/db';
+import { getUserGroqKey } from '@/lib/provider-settings';
 import Groq from 'groq-sdk';
 import { isMekoConfigured, saveMekoMemory, searchMekoContext } from '@/lib/meko';
 
 export async function POST(req: NextRequest) {
   const { lead, senderName, senderCompany, value_prop } = await req.json();
-
-  if (!process.env.GROQ_API_KEY) {
-    return NextResponse.json({ error: 'GROQ_API_KEY not configured' }, { status: 500 });
-  }
-
-  const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+  const user = lead?.id ? await getSessionUser(req) : null;
+  if (lead?.id && !user) return NextResponse.json({ error: 'Please sign in to generate outreach for saved leads', code: 'UNAUTHENTICATED' }, { status: 401 });
+  if (lead?.id && !(await getLeadById(lead.id, user!.id))) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
+  const personalKey = user ? await getUserGroqKey(user.id) : null;
+  const groqApiKey = personalKey || process.env.GROQ_API_KEY;
+  if (!groqApiKey) return NextResponse.json({ error: 'Add a Groq API key in Workspace settings or configure GROQ_API_KEY on the server' }, { status: 500 });
+  const groq = new Groq({ apiKey: groqApiKey });
 
   let mekoContext = '';
   let mekoSearchStatus: 'used' | 'not_configured' | 'unavailable' =
