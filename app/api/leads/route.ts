@@ -34,7 +34,11 @@ export async function PATCH(req: NextRequest) {
       if (!allowed.includes(status)) return NextResponse.json({ error: 'Invalid pipeline status' }, { status: 400 });
       await updateLeadStatus(id, status, user.id);
     }
-    if (notes !== undefined) {\n      if (typeof notes !== 'string' || notes.length > 5000) return NextResponse.json({ error: 'Notes must be text up to 5,000 characters' }, { status: 400 });\n      await updateLeadNotes(id, notes, user.id);\n    }\n    if (status === undefined && notes === undefined) return NextResponse.json({ error: 'No valid lead changes supplied' }, { status: 400 });
+    if (notes !== undefined) {
+      if (typeof notes !== 'string' || notes.length > 5000) return NextResponse.json({ error: 'Notes must be text up to 5,000 characters' }, { status: 400 });
+      await updateLeadNotes(id, notes, user.id);
+    }
+    if (status === undefined && notes === undefined) return NextResponse.json({ error: 'No valid lead changes supplied' }, { status: 400 });
     return NextResponse.json({ success: true });
   } catch (err: any) { return NextResponse.json({ error: err.message }, { status: 500 }); }
 }
