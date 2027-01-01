@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
 
       const industry = value(row, 'industry', 'sector', 'type', 'category', 'business_type');
       const identity = domain ? `domain:${domain}` : phoneKey ? `phone:${phoneKey}` : `name:${nameKey}|address:${normalizeName(address)}|industry:${normalizeName(industry)}`;
-      const id = `import_${stableId(identity)}`;
+      const id = `import_${stableId(`${user.id}|${identity}`)}`;
       const lead = {
         id, place_id: id, company_name: companyName, address, phone, website, industry,
         rating, review_count: reviewCount,
