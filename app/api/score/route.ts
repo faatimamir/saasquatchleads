@@ -41,9 +41,10 @@ function determineTier(aiScore: number, qualityScore: number): 'Hot' | 'Warm' | 
 
 export async function POST(req: NextRequest) {
   const { lead, criteria } = await req.json();
-  const user = lead?.id ? await getSessionUser(req) : null;
-  if (lead?.id && !user) return NextResponse.json({ error: 'Please sign in to score saved leads', code: 'UNAUTHENTICATED' }, { status: 401 });
-  if (lead?.id && !(await getLeadById(lead.id, user!.id))) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
+  const isSavedLead = Boolean(lead?.saved_at);
+  const user = isSavedLead ? await getSessionUser(req) : null;
+  if (isSavedLead && !user) return NextResponse.json({ error: 'Please sign in to score saved leads', code: 'UNAUTHENTICATED' }, { status: 401 });
+  if (isSavedLead && !(await getLeadById(lead.id, user!.id))) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
 
   const personalKey = user ? await getUserGroqKey(user.id) : null;
   const groqApiKey = personalKey || process.env.GROQ_API_KEY;
@@ -108,7 +109,7 @@ Respond with ONLY valid JSON, no markdown, no explanation:
     if (!jsonMatch) throw new Error('No JSON found in response');
     const result = JSON.parse(jsonMatch[0]);
 
-    if (lead.id) {
+    if (isSavedLead) {
       const tier = determineTier(result.score, qualityScore);
       await Promise.all([
         updateLeadScore(lead.id, result.score, result.reason, result.fit_level, user!.id, result.talking_points),
