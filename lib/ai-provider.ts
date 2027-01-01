@@ -25,9 +25,11 @@ async function fetchProvider(url: string, init: RequestInit): Promise<Response> 
     const timeout = setTimeout(() => controller.abort(), 20_000);
     try {
       const response = await fetch(url, { ...init, signal: controller.signal });
-      if (response.ok || !retryable.has(response.status) || attempt === 2) return response;
+      const body = await response.arrayBuffer();
+      if (response.ok || !retryable.has(response.status) || attempt === 2) {
+        return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+      }
       lastError = `Provider temporarily unavailable (${response.status})`;
-      await response.text();
     } catch (error: any) {
       lastError = error?.name === 'AbortError'
         ? 'Provider request timed out after 20 seconds'
