@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
       company_name: (targetLead as any).company_name,
       website: (targetLead as any).website,
       phone: (targetLead as any).phone,
-    });
+    }, user.id);
 
     const scoredDuplicates = candidates
       .filter((d: any) => d.id !== leadId && !d.duplicate_of)
@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
   const { user, response } = await requireSession(req);
   if (!user) return response;
   try {
-    const allLeads = await getAllLeads();
+    const allLeads = await getAllLeads(user.id);
     let mergeCount = 0;
 
     for (const lead of allLeads as any[]) {
@@ -110,7 +110,7 @@ export async function GET(req: NextRequest) {
         company_name: lead.company_name,
         website: lead.website,
         phone: lead.phone,
-      });
+      }, user.id);
       for (const dup of candidates as any[]) {
         if (dup.id === lead.id || dup.duplicate_of) continue;
         const score = computeSimilarity(lead, dup);
