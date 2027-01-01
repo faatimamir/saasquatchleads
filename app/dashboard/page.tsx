@@ -23,7 +23,7 @@ export default function DashboardPage() {
   const [crmDropdownOpen, setCrmDropdownOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
   const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<string | null>(null);
+  const [importResult, setImportResult] = useState<string | null>(null);\n  const [actionError, setActionError] = useState<string | null>(null);
   const crmDropdownRef = useRef<HTMLDivElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -53,30 +53,33 @@ export default function DashboardPage() {
   }, []);
 
   const handleDelete = async (id: string) => {
-    await fetch('/api/leads', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    });
-    setLeads((prev) => prev.filter((l) => l.id !== id));
+    setActionError(null);
+    try {
+      const res = await fetch('/api/leads', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not delete lead');
+      setLeads((prev) => prev.filter((l) => l.id !== id));
+    } catch (error: any) { setActionError(error?.message || 'Could not delete lead'); }
   };
 
   const handleStatusChange = async (id: string, status: string) => {
-    await fetch('/api/leads', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, status }),
-    });
-    setLeads((prev) => prev.map((l) => l.id === id ? { ...l, status: status as SavedLead['status'] } : l));
+    setActionError(null);
+    try {
+      const res = await fetch('/api/leads', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not update lead status');
+      setLeads((prev) => prev.map((l) => l.id === id ? { ...l, status: status as SavedLead['status'] } : l));
+    } catch (error: any) { setActionError(error?.message || 'Could not update lead status'); }
   };
 
   const handleNotesChange = async (id: string, notes: string) => {
-    await fetch('/api/leads', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, notes }),
-    });
-    setLeads((prev) => prev.map((l) => l.id === id ? { ...l, notes } : l));
+    setActionError(null);
+    try {
+      const res = await fetch('/api/leads', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, notes }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not save notes');
+      setLeads((prev) => prev.map((l) => l.id === id ? { ...l, notes } : l));
+    } catch (error: any) { setActionError(error?.message || 'Could not save notes'); }
   };
 
   const handleScoreComplete = (id: string, score: number, fitLevel: string, reason: string) => {
@@ -101,7 +104,7 @@ export default function DashboardPage() {
         setImportResult(`Error: ${data.error}`);
       } else {
         const skippedMsg = data.skipped > 0 ? `, ${data.skipped} skipped (duplicates)` : '';
-        setImportResult(`Imported ${data.imported} leads${skippedMsg}`);
+        setImportResult(`Imported ${data.imported} leads${skippedMsg}${data.invalid ? `, ${data.invalid} invalid rows` : ''}`);
         fetchLeads();
       }
     } finally {
@@ -279,7 +282,7 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Import result toast */}
+      {actionError && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{actionError}<button onClick={() => setActionError(null)} className="ml-3 underline">Dismiss</button></div>}\n\n      {/* Import result toast */}
       {importResult && (
         <div className={`flex items-center justify-between px-4 py-3 rounded-lg text-sm font-medium ${importResult.startsWith('Error') ? 'bg-red-500/20 text-red-400 border border-red-500/30' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'}`}>
           {importResult}
