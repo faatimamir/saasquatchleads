@@ -22,7 +22,9 @@ export async function initDb() {
   await sql`CREATE UNIQUE INDEX IF NOT EXISTS saved_leads_user_place_idx ON saved_leads (user_id, place_id)`;
   await sql`CREATE INDEX IF NOT EXISTS saved_leads_user_saved_idx ON saved_leads (user_id, saved_at DESC)`;
   await sql`CREATE INDEX IF NOT EXISTS saved_leads_user_website_idx ON saved_leads (user_id, lower(trim(website))) WHERE website <> ''`;
-  await sql`CREATE INDEX IF NOT EXISTS saved_leads_user_phone_idx ON saved_leads (user_id, phone) WHERE phone <> ''`;\n  await sql`CREATE INDEX IF NOT EXISTS saved_leads_user_phone_normalized_idx ON saved_leads (user_id, regexp_replace(phone, '[^0-9]', '', 'g')) WHERE phone <> ''`;\n  await sql`CREATE INDEX IF NOT EXISTS saved_leads_user_company_normalized_idx ON saved_leads (user_id, regexp_replace(lower(company_name), '[^a-z0-9]', '', 'g'))`;
+  await sql`CREATE INDEX IF NOT EXISTS saved_leads_user_phone_idx ON saved_leads (user_id, phone) WHERE phone <> ''`;
+  await sql`CREATE INDEX IF NOT EXISTS saved_leads_user_phone_normalized_idx ON saved_leads (user_id, regexp_replace(phone, '[^0-9]', '', 'g')) WHERE phone <> ''`;
+  await sql`CREATE INDEX IF NOT EXISTS saved_leads_user_company_normalized_idx ON saved_leads (user_id, regexp_replace(lower(company_name), '[^a-z0-9]', '', 'g'))`;
   })().catch((error) => { dbReady = null; throw error; });
   await dbReady;
 }
