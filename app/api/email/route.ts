@@ -69,7 +69,7 @@ Respond with ONLY valid JSON, no markdown:
 
     let mekoMemoryStatus: 'saved' | 'not_configured' | 'failed' =
       isMekoConfigured() && !user ? 'saved' : 'not_configured';
-    if (isMekoConfigured()) {
+    if (isMekoConfigured() && !user) {
       try {
         await saveMekoMemory(
           `Outreach draft for ${lead.company_name} | Subject: ${result.subject} | Body: ${result.body}`,
