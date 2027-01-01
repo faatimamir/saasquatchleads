@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
+import { getUserGroqKey } from '@/lib/provider-settings';
 import Groq from 'groq-sdk';
 import { updateLeadScore, updateQualityScore, updateLeadTier, getLeadById } from '@/lib/db';
 import { isMekoConfigured, saveMekoMemory, searchMekoContext } from '@/lib/meko';
@@ -44,11 +45,10 @@ export async function POST(req: NextRequest) {
   if (lead?.id && !user) return NextResponse.json({ error: 'Please sign in to score saved leads', code: 'UNAUTHENTICATED' }, { status: 401 });
   if (lead?.id && !(await getLeadById(lead.id, user!.id))) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
 
-  if (!process.env.GROQ_API_KEY) {
-    return NextResponse.json({ error: 'GROQ_API_KEY not configured' }, { status: 500 });
-  }
-
-  const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+  const personalKey = user ? await getUserGroqKey(user.id) : null;
+  const groqApiKey = personalKey || process.env.GROQ_API_KEY;
+  if (!groqApiKey) return NextResponse.json({ error: 'Add a Groq API key in Workspace settings or configure GROQ_API_KEY on the server' }, { status: 500 });
+  const groq = new Groq({ apiKey: groqApiKey });
 
   // Meko provides persistent context across scoring sessions and agents.
   let mekoContext = '';
