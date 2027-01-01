@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import axios from 'axios';
-import { updateLeadEnrichment } from '@/lib/db';
+import { updateLeadEnrichment, getLeadById } from '@/lib/db';
+import { getSessionUser } from '@/lib/auth';
 
 const EMAIL_RE = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
 const PHONE_RE = /(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/g;
@@ -56,6 +57,9 @@ async function fetchHtml(url: string, timeout = 8000): Promise<string> {
 
 export async function POST(req: NextRequest) {
   const { website, id } = await req.json();
+  const user = id ? await getSessionUser(req) : null;
+  if (id && !user) return NextResponse.json({ error: 'Please sign in to enrich saved leads', code: 'UNAUTHENTICATED' }, { status: 401 });
+  if (id && !(await getLeadById(id, user!.id))) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
 
   if (!website) {
     return NextResponse.json({ error: 'website is required' }, { status: 400 });
@@ -81,7 +85,7 @@ export async function POST(req: NextRequest) {
     const primaryEmail = allEmails[0] || '';
 
     if (id && primaryEmail) {
-      await updateLeadEnrichment(id, primaryEmail);
+      await updateLeadEnrichment(id, primaryEmail, user!.id);
     }
 
     return NextResponse.json({ emails: allEmails, phones, primary_email: primaryEmail });
