@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireSession } from '@/lib/auth';
 import { getAllLeads } from '@/lib/db';
 
 export async function POST(req: NextRequest) {
+  const { user, response } = await requireSession(req);
+  if (!user) return response;
   const { format = 'csv', leadIds, filterTier } = await req.json();
   try {
-    let leads = (await getAllLeads()).filter((l: any) => !l.duplicate_of);
+    let leads = (await getAllLeads(user.id)).filter((l: any) => !l.duplicate_of);
 
     if (leadIds && Array.isArray(leadIds)) {
       leads = leads.filter((l: any) => leadIds.includes(l.id));
