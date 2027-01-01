@@ -9,7 +9,7 @@ const SESSION_SECONDS = 60 * 60 * 24 * 7;
 export type SessionUser = { id: string; name: string; email: string };
 
 function secret() {
-  const value = process.env.AUTH_SECRET || process.env.POSTGRES_URL;
+  const value = process.env.AUTH_SECRET;
   if (!value) throw new Error('AUTH_SECRET is required for account authentication');
   return value;
 }
@@ -83,6 +83,7 @@ export async function requireSession(req: NextRequest) {
 }
 
 export async function registerUser(name: string, email: string, password: string) {
+  secret();
   await initAuthDb();
   const normalizedEmail = email.trim().toLowerCase();
   const existing = await sql`SELECT id FROM app_users WHERE LOWER(email) = ${normalizedEmail} LIMIT 1`;
@@ -95,6 +96,7 @@ export async function registerUser(name: string, email: string, password: string
 }
 
 export async function authenticateUser(email: string, password: string) {
+  secret();
   await initAuthDb();
   const normalizedEmail = email.trim().toLowerCase();
   const { rows } = await sql`SELECT id, name, email, password_hash FROM app_users WHERE LOWER(email) = ${normalizedEmail} LIMIT 1`;
