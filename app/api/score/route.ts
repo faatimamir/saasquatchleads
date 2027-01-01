@@ -54,8 +54,8 @@ export async function POST(req: NextRequest) {
   // Meko provides persistent context across scoring sessions and agents.
   let mekoContext = '';
   let mekoSearchStatus: 'used' | 'not_configured' | 'unavailable' =
-    isMekoConfigured() ? 'used' : 'not_configured';
-  if (isMekoConfigured()) {
+    isMekoConfigured() && !user ? 'used' : 'not_configured';
+  if (isMekoConfigured() && !user) {
     try {
       mekoContext = await searchMekoContext(
         `Prior research, scoring decisions, and outreach context for ${lead.company_name} in ${lead.industry || 'unknown industry'}.`,
@@ -119,7 +119,7 @@ Respond with ONLY valid JSON, no markdown, no explanation:
     }
 
     let mekoMemoryStatus: 'saved' | 'not_configured' | 'failed' =
-      isMekoConfigured() ? 'saved' : 'not_configured';
+      isMekoConfigured() && !user ? 'saved' : 'not_configured';
     if (isMekoConfigured()) {
       try {
         await saveMekoMemory(
