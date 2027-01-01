@@ -39,7 +39,7 @@ export async function saveLead(lead: {
   maps_url: string; search_location?: string;
 }, userId: string) {
   await initDb();
-  await sql`
+  const { rows } = await sql`
     INSERT INTO saved_leads
       (id, user_id, place_id, company_name, address, phone, website, industry, rating, review_count, maps_url, search_location)
     VALUES
@@ -47,7 +47,9 @@ export async function saveLead(lead: {
        ${lead.phone}, ${lead.website}, ${lead.industry}, ${lead.rating},
        ${lead.review_count}, ${lead.maps_url}, ${lead.search_location || ''})
     ON CONFLICT (user_id, place_id) DO NOTHING
+    RETURNING id
   `;
+  return rows.length > 0;
 }
 
 export async function deleteLead(id: string, userId: string) {
