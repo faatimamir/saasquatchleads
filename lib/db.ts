@@ -105,7 +105,7 @@ export async function getAnalytics(userId: string) {
     sql`SELECT COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL`,
     sql`SELECT COALESCE(lead_tier,'Warm') AS lead_tier, COUNT(*) AS count, AVG(ai_score) AS avg_score FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL GROUP BY COALESCE(lead_tier,'Warm')`,
     sql`SELECT status,COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL GROUP BY status`,
-    sql`SELECT AVG(ai_score) AS avg_score, AVG(quality_score) AS avg_quality_score FROM saved_leads WHERE user_id=${userId} AND ai_score IS NOT NULL AND duplicate_of IS NULL`,
+    sql`SELECT AVG(ai_score) AS avg_score, AVG(quality_score) AS avg_quality_score FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL`,
     sql`SELECT COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND status='Contacted' AND duplicate_of IS NULL`,
     sql`SELECT COALESCE(NULLIF(trim(industry),''),'Unknown') AS industry, COUNT(*) AS count FROM saved_leads WHERE user_id=${userId} AND duplicate_of IS NULL GROUP BY 1 ORDER BY count DESC LIMIT 5`,
   ]);
