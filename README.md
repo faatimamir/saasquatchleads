@@ -14,8 +14,8 @@ A full-stack B2B lead generation and pipeline management tool built for the Capr
 - Public lead discovery remains available without an account.
 - Email/password signup and sign-in unlock a private workspace and personal lead pipeline.
 - Each account has isolated saved leads, notes, scoring history, imports, exports, analytics, and duplicate management.
-- Workspace settings include profile details and an optional personal Groq API key.
-- Personal Groq keys are encrypted at rest with AES-256-GCM and are never returned to the browser; the server key is used only as a fallback.
+- Workspace settings support OpenAI, Anthropic, Google Gemini, Groq, OpenRouter, DeepSeek, Mistral, Together AI, and xAI.
+- Provider API keys are encrypted at rest with AES-256-GCM and are never returned to the browser. A server-side Groq key remains available as a public-workflow fallback.
 - Private account scoring and outreach do not read from or write to the shared Meko datapack, preventing cross-workspace context leakage. Meko remains available for public, unsaved lead workflows.
 - Existing unowned leads from the original single-user database are adopted by the first account created after this update.
 
@@ -26,7 +26,7 @@ A full-stack B2B lead generation and pipeline management tool built for the Capr
 - Deduplicates results by name before display
 
 ### AI Lead Scoring
-- **Groq API** with **Llama 3.3 70B** (free tier: 14,400 req/day) scores each lead 1–10
+- **Configurable AI providers** score each lead 1–10 using the active workspace provider and selected model
 - Returns fit level (High / Medium / Low), reasoning, and 3 conversation talking points
 - **Quality Score** (0–100) calculated from data completeness: phone, website, email, ratings
 - **Lead Tier** classification:  Hot / Warm / Cold
@@ -69,8 +69,8 @@ LeadsTable toolbar:
 - Sort by: Name, Rating, AI Score
 
 ### Import & Export
-- **CSV Import** — upload any CSV; auto-maps common column names (`company_name`, `company`, `phone`, `website`, `industry`, etc.)
-- **CSV Export** — standard format with all fields including AI scores
+- **CSV Import** — upload CSV files up to 5 MB and 5,000 rows; Papa Parse handles quoted and multiline fields, common columns are auto-mapped, and deterministic identity keys plus normalized domain/phone/name checks prevent repeat imports
+- **CSV Export** — standard format with all fields including AI scores; spreadsheet formula prefixes are neutralized
 - **CRM Export** — click-based dropdown with 3 formats:
   - **Salesforce** — uses custom field names (`AI_Score__c`, `Lead_Tier__c`, `Fit_Level__c`)
   - **HubSpot** — maps pipeline status to lifecycle stages (`lead`, `opportunity`, `customer`)
@@ -168,7 +168,7 @@ app/
   api/
     auth/                      # Signup, login, session and logout
     account/route.ts           # Profile API
-    settings/route.ts          # Encrypted personal provider settings
+    settings/route.ts          # Encrypted multi-provider settings\n    health/route.ts            # Database health probe
     search/route.ts           # Overpass API business search
     leads/route.ts            # CRUD — save, update, delete leads
     score/route.ts            # AI scoring via Groq Llama 3.3
@@ -246,3 +246,15 @@ A lead needs both a high AI score and good data quality to become Hot. A lead sc
 2. Import repo in [vercel.com](https://vercel.com)
 3. Add all environment variables in **Settings → Environment Variables**
 4. Deploy — the database table is created automatically on first API call
+
+
+## Reliability and operations
+
+- `GET /api/health` returns a minimal application/database health status without exposing connection details.
+- Lead import is limited to 5 MB and 5,000 rows per request. Invalid rows and duplicates are reported separately.
+- Analytics are calculated with SQL aggregates rather than loading every lead into application memory.
+- AI provider calls use a 20-second timeout and at most two retries for transient rate-limit and server errors. Invalid credentials and model errors are returned without retrying.
+- CSV exports escape cells and neutralize formula-leading values to reduce spreadsheet formula injection risk.
+- GitHub Actions runs TypeScript, ESLint, and production build checks for pull requests targeting `master`.
+
+The health endpoint confirms database connectivity only; it does not validate external AI-provider credentials or third-party API availability.
