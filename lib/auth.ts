@@ -14,7 +14,10 @@ function secret() {
   return value;
 }
 
+let authDbReady: Promise<void> | null = null;
+
 export async function initAuthDb() {
+  if (!authDbReady) authDbReady = (async () => {
   await initDb();
   await sql`
     CREATE TABLE IF NOT EXISTS app_users (
@@ -29,6 +32,8 @@ export async function initAuthDb() {
   await sql`ALTER TABLE saved_leads ADD COLUMN IF NOT EXISTS user_id TEXT`;
   await sql`ALTER TABLE saved_leads DROP CONSTRAINT IF EXISTS saved_leads_place_id_key`;
   await sql`CREATE UNIQUE INDEX IF NOT EXISTS saved_leads_user_place_idx ON saved_leads (user_id, place_id)`;
+  })().catch((error) => { authDbReady = null; throw error; });
+  await authDbReady;
 }
 
 function hashPassword(password: string, salt = randomBytes(16).toString('hex')) {
