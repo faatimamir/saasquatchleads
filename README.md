@@ -10,6 +10,14 @@ A full-stack B2B lead generation and pipeline management tool built for the Capr
 
 ## Features
 
+### Accounts and workspaces
+- Public lead discovery remains available without an account.
+- Email/password signup and sign-in unlock a private workspace and personal lead pipeline.
+- Each account has isolated saved leads, notes, scoring history, imports, exports, analytics, and duplicate management.
+- Workspace settings include profile details and an optional personal Groq API key.
+- Personal Groq keys are encrypted at rest with AES-256-GCM and are never returned to the browser; the server key is used only as a fallback.
+- Existing unowned leads from the original single-user database are adopted by the first account created after this update.
+
 ### Lead Discovery
 - Search businesses by industry + location using **OpenStreetMap Overpass API** (free, no key required)
 - 30+ supported business types (restaurants, dental offices, gyms, law firms, and more)
@@ -114,7 +122,10 @@ cp .env.local.example .env.local
 Edit `.env.local`:
 
 ```env
-# Groq API — sign up free at https://console.groq.com
+# Session signing and provider-key encryption (generate a long random secret)
+AUTH_SECRET=replace_with_a_random_secret
+
+# Optional shared Groq fallback — users can also save their own key in Workspace settings
 GROQ_API_KEY=your_groq_api_key
 
 # Meko Cloud MCP — create an API key and datapack at https://mekodata.ai
@@ -130,6 +141,8 @@ POSTGRES_PASSWORD=...
 POSTGRES_DATABASE=...
 POSTGRES_HOST=...
 ```
+
+**AUTH_SECRET:** Required for secure sessions and encrypting user-supplied provider keys. Keep it stable; changing it invalidates existing sessions and prevents decrypting saved keys.
 
 **Groq API:** Free tier at [console.groq.com](https://console.groq.com) — supports Llama 3.3 70B with 14,400 requests/day.
 
@@ -152,6 +165,9 @@ app/
   page.tsx                    # Search + discover leads
   dashboard/page.tsx          # Pipeline dashboard (list + kanban)
   api/
+    auth/                      # Signup, login, session and logout
+    account/route.ts           # Profile API
+    settings/route.ts          # Encrypted personal provider settings
     search/route.ts           # Overpass API business search
     leads/route.ts            # CRUD — save, update, delete leads
     score/route.ts            # AI scoring via Groq Llama 3.3
